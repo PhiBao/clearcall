@@ -9,3 +9,6 @@ build-out/
 /tmp
 .DS_Store
 .vercel
+AGENTS.md
+FOUNDER.md
+.diagram-design
