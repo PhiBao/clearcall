@@ -41,8 +41,7 @@ export default function CrowdFund() {
 
   return (
     <section>
-      <h1 className="text-3xl font-bold">Crowd-bootstrapped liquidity</h1>
-      <p className="muted text-sm" style={{ maxWidth: 60 + "ch" }}>&quot;Anyone can ask a question; almost nobody can fund the market.&quot; pm-AMM <strong>commitment vaults</strong>: commit YES/NO before launch; if min-total met, launch permissionlessly; committers become LPs; <strong>refund if not met</strong>; honest. Not audited.</p>
+      <div className="page-header"><div><div className="eyebrow">Commitment vaults · pm-AMM</div><h1 className="h1">Crowd-bootstrapped liquidity</h1><p className="lead">&quot;Anyone can ask a question; almost nobody can fund the market.&quot; pm-AMM <strong>commitment vaults</strong>: commit YES/NO before launch; if min-total met, launch permissionlessly; committers become LPs; <strong>refund if not met</strong>; honest. Not audited.</p></div></div>
       <div style={{ marginTop: 16 }}><SignerBar /></div>
       <div className="card grid gap-3" style={{ maxWidth: 560, marginTop: 16 }}>
         <input className="card" style={{ padding: 8 }} placeholder="Vault name" value={name} onChange={(e) => setName(e.target.value)} />

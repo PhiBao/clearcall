@@ -31,8 +31,7 @@ export default function Create() {
 
   return (
     <section>
-      <h1 className="text-3xl font-bold">Create a verifiable market</h1>
-      <p className="muted text-sm" style={{ maxWidth: 60 + "ch" }}>Create a pm-AMM market on PREDICT. You&apos;re the market authority (resolver). pm-AMM has <strong>no oracle</strong>; resolution is administrative + Clearcall adds transparent evidence + optional verifiable adapter. Not audited. Devnet test funds.</p>
+      <div className="page-header"><div><div className="eyebrow">Community creation · pm-AMM</div><h1 className="h1">Create a verifiable market</h1><p className="lead">Create a pm-AMM market on PREDICT. You&apos;re the market authority (resolver). pm-AMM has <strong>no oracle</strong>; resolution is administrative + Clearcall adds transparent evidence + optional verifiable adapter. Not audited. Devnet test funds.</p></div></div>
       <div style={{ marginTop: 16 }}><SignerBar /></div>
       <div className="card grid gap-3" style={{ maxWidth: 560 }}>
         <label className="text-sm">Question <span className="muted">(1–64 bytes)</span>

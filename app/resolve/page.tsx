@@ -36,8 +36,7 @@ function Inner() {
 
   return (
     <section>
-      <h1 className="text-3xl font-bold">Verifiable resolution</h1>
-      <ul className="text-sm muted" style={{ maxWidth: 64 + "ch", marginTop: 8 }}>{PM_AMM_RESOLUTION_HONESTY.map((h, i) => <li key={i}>• {h}</li>)}</ul>
+      <div className="page-header"><div><div className="eyebrow">Verifiable settlement</div><h1 className="h1">Verifiable resolution</h1><ul className="muted" style={{ maxWidth: 64 + "ch", marginTop: 8 }}>{PM_AMM_RESOLUTION_HONESTY.map((h, i) => <li key={i}>• {h}</li>)}</ul></div></div>
       <div style={{ marginTop: 16 }}><SignerBar /></div>
       <div className="card grid gap-3" style={{ maxWidth: 560, marginTop: 16 }}>
         <label className="text-sm">Market PDA<input className="card num" style={{ width: "100%", padding: 8, marginTop: 4 }} value={market} onChange={(e) => setMarket(e.target.value)} placeholder="market address" /></label>

@@ -28,8 +28,7 @@ export default function Proof() {
 
   return (
     <section>
-      <h1 className="text-3xl font-bold">Verifiable proof</h1>
-      <p className="muted text-sm" style={{ maxWidth: 64 + "ch" }}>Real on-chain, independently checkable. We never fabricate numbers; devnet ≠ mainnet; pm-AMM not audited; honest. Core claim runs for real.</p>
+      <div className="page-header"><div><div className="eyebrow">Proof &amp; accuracy · on-chain truth</div><h1 className="h1">Verifiable proof</h1><p className="lead">Real on-chain, independently checkable. We never fabricate numbers; devnet ≠ mainnet; pm-AMM not audited; honest. Core claim runs for real.</p></div></div>
 
       <div className="card" style={{ marginTop: 16 }}>
         <h3 className="font-semibold">pm-AMM program (not a mock)</h3>

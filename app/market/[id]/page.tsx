@@ -1,30 +1,42 @@
 "use client";
-import { useEffect, useState, use } from "react";
+import { use, useEffect, useState } from "react";
+import Link from "next/link";
 import { PublicKey } from "@solana/web3.js";
 import { connection } from "@/lib/solana";
 import { readOnlyClient, marketState, accountUrl, PM_AMM_RISKS, type MarketAccount } from "@/lib/pmamm";
-import { SignerBar } from "@/components/SignerBar";
 import { TradePanel } from "@/components/TradePanel";
 import { winningSideLabel } from "@/lib/resolution";
-import { useSigner } from "@/lib/solana/useSigner";
-import { makeClient } from "@/lib/pmamm";
+
+function CurveCard({ price }: { price: number }) {
+  const x = 20 + Math.max(0, Math.min(1, price)) * 480;
+  const y = 130 - Math.max(0, Math.min(1, price)) * 100;
+  return (
+    <div className="curve-card">
+      <div className="curve-header"><span style={{ fontWeight: 500 }}>PREDICT pm-AMM price</span><span className="muted num">2% fee · no oracle · illustrative curve</span></div>
+      <svg viewBox="0 0 520 150" width="100%" height="150" role="img" aria-label="pm-AMM price point derived from on-chain market state">
+        <line x1="20" y1="130" x2="500" y2="130" stroke="#e2e2e6" />
+        <line x1="20" y1="20" x2="20" y2="130" stroke="#e2e2e6" />
+        <path d="M 20 125 C 120 122, 180 42, 290 36 C 370 32, 440 28, 500 26" fill="none" stroke="#090909" strokeWidth="1.5" />
+        <circle cx={x} cy={y} r="5" fill="var(--accent)" stroke="#090909" strokeWidth="1.5" />
+        <text x="24" y="16" fontSize="11" fill="#888888">1.00 USDC</text>
+        <text x="456" y="145" fontSize="11" fill="#888888">Depth</text>
+      </svg>
+    </div>
+  );
+}
 
 export default function MarketPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [acct, setAcct] = useState<MarketAccount | null>(null);
   const [pda, setPda] = useState<PublicKey | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const s = useSigner();
-  const [claimTx, setClaimTx] = useState<string | null>(null);
-  const [claimErr, setClaimErr] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const client = readOnlyClient(connection());
-        let p: PublicKey; let mid: number | null = null;
-        if (/^\d+$/.test(id)) { mid = Number(id); p = client.marketPda(mid); } else { p = new PublicKey(id); }
+        const p = /^\d+$/.test(id) ? client.marketPda(Number(id)) : new PublicKey(id);
         const m = await client.fetchMarket(p);
         if (!cancelled) { setAcct(m); setPda(p); }
       } catch (e: any) { if (!cancelled) setErr(e?.message ?? String(e)); }
@@ -32,55 +44,42 @@ export default function MarketPage({ params }: { params: Promise<{ id: string }>
     return () => { cancelled = true; };
   }, [id]);
 
-  const ms = acct ? marketState(acct as any) : null;
   const name = acct ? Buffer.from((acct as any).name ?? []).toString().replace(/\0.*$/, "") : "";
+  const ms = acct ? (() => { try { return marketState(acct as any); } catch { return null; } })() : null;
   const winningSide = Number((acct as any)?.winningSide?.toString?.() ?? (acct as any)?.winningSide ?? 0);
   const resolved = !!(acct as any)?.resolved;
 
-  async function claimWinnings() {
-    setClaimErr(null); setClaimTx(null);
-    if (!s.anchorWallet || !pda) return;
-    try { const sig = await makeClient(s.connection, s.anchorWallet).send.claimWinnings(pda); setClaimTx(sig); }
-    catch (e: any) { setClaimErr((e?.message ?? String(e)).slice(0, 300)); }
-  }
-
   return (
     <section>
-      <a href="/discover" className="text-sm">← Discover</a>
-      {err && <div className="card" style={{ borderColor: "var(--no)", marginTop: 12 }}>Couldn&apos;t load market. No fake data. <span className="num text-xs">{err}</span></div>}
-      {!acct && !err && <p className="muted" style={{ marginTop: 12 }}>Loading market…</p>}
-      {acct && ms && pda && (
-        <div className="grid gap-4" style={{ marginTop: 12 }}>
-          <div>
-            <h1 className="text-2xl font-bold">{name}</h1>
-            <div className="text-sm muted num">market {pda.toBase58()}</div>
-            <a className="text-sm" href={accountUrl(pda.toBase58())} target="_blank" rel="noreferrer">View market account on explorer ↗</a>
-          </div>
-          <div className="grid md:grid-cols-4 gap-3">
-            <div className="card"><div className="text-xs muted">YES price</div><div className="num text-xl font-semibold pill-yes" style={{ padding: 4 }}>{(ms.price * 100).toFixed(1)}%</div></div>
-            <div className="card"><div className="text-xs muted">NO price</div><div className="num text-xl font-semibold">{((1 - ms.price) * 100).toFixed(1)}%</div></div>
-            <div className="card"><div className="text-xs muted">Time left</div><div className="num text-sm">{ms.expired ? "expired" : `${Math.floor(ms.secondsLeft / 3600)}h ${Math.floor((ms.secondsLeft % 3600) / 60)}m`}</div></div>
-            <div className="card"><div className="text-xs muted">Status</div><div className="text-sm">{resolved ? `resolved ${winningSideLabel(winningSide as any)}` : "open"}</div></div>
+      <div style={{ marginBottom: 16 }}><Link className="btn btn-outline btn-sm" href="/">← All markets</Link></div>
+      {err && <div className="notice error">Could not load market: {err.slice(0, 160)}. No fake data.</div>}
+      {!acct && !err && <div className="card"><div className="skeleton-line" /><div className="skeleton-line" /></div>}
+      {acct && pda && ms && (
+        <>
+          <div className="eyebrow">PREDICT pm-AMM · Solana devnet</div>
+          <h1 className="h1">{name}</h1>
+          <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <span className={`status-tag ${resolved ? "resolved" : "live"}`}>{resolved ? `Resolved ${winningSideLabel(winningSide as any)}` : "Live"}</span>
+            <span className="muted num">{ms.expired ? "expired" : `${Math.floor(ms.secondsLeft / 3600)}h ${Math.floor((ms.secondsLeft % 3600) / 60)}m left`}</span>
+            <a className="muted num" href={accountUrl(pda.toBase58())} target="_blank" rel="noreferrer">account ↗</a>
           </div>
 
-          <SignerBar />
-          <TradePanel market={pda} marketState={acct} />
-
-          <div className="card">
-            <h3 className="font-semibold">Resolution + claim</h3>
-            <p className="text-sm muted" style={{ marginTop: 8 }}>
-              pm-AMM resolution is administrative (authority calls `resolveMarket` after expiry). Clearcall adds transparent evidence + optional verifiable adapter; <strong>not trustless-oracle</strong>. `winningSide`: {winningSideLabel(winningSide as any)}. Resolved markets pay <strong>1 winning token = 1 USDC</strong>; no fee on settlement; `YES + NO` redeem 1:1.
-            </p>
-            <div className="flex gap-3" style={{ marginTop: 12 }}>
-              <button className="btn btn-primary" disabled={!resolved || !s.anchorWallet} onClick={claimWinnings}>Claim winnings</button>
-              <a className="btn btn-ghost" href={`/resolve?market=${pda.toBase58()}`}>Resolution record</a>
+          <div className="workspace" style={{ marginTop: 24 }}>
+            <div>
+              <CurveCard price={ms.price} />
+              <div className="card">
+                <div className="eyebrow">Resolution criteria</div>
+                <p style={{ marginTop: 8 }}>Resolves YES if the pre-committed source meets the question; otherwise NO. Resolution is administrative on pm-AMM, with Clearcall evidence, a dispute window and an optional verifiable price adapter.</p>
+                <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--line)", display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+                  <span className="muted" style={{ fontSize: 13 }}>Type: administrative + public evidence · not trustless-oracle</span>
+                  <Link className="btn btn-outline btn-sm" href={`/resolve?market=${pda.toBase58()}`}>Inspect evidence</Link>
+                </div>
+              </div>
+              <details className="card" style={{ marginTop: 16 }}><summary className="eyebrow" style={{ cursor: "pointer" }}>Honest pm-AMM limits</summary><ul className="muted" style={{ fontSize: 12, paddingLeft: 16 }}>{PM_AMM_RISKS.map((r, i) => <li key={i}>{r}</li>)}</ul></details>
             </div>
-            {claimTx && <div className="text-sm" style={{ marginTop: 8 }}><a href={`https://solscan.io/tx/${claimTx}?cluster=devnet`} target="_blank" rel="noreferrer">View claim tx ↗</a></div>}
-            {claimErr && <div className="text-sm" style={{ color: "var(--no)", marginTop: 8 }}>{claimErr}</div>}
+            <TradePanel market={pda} marketState={acct} />
           </div>
-
-          <details className="card"><summary className="font-semibold">Honest pm-AMM limits</summary><ul className="text-sm muted">{PM_AMM_RISKS.map((r, i) => <li key={i}>{r}</li>)}</ul></details>
-        </div>
+        </>
       )}
     </section>
   );

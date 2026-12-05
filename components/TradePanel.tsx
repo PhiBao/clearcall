@@ -2,86 +2,107 @@
 import { useMemo, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import { useSigner } from "@/lib/solana/useSigner";
-import { makeClient, quote, toMicro, explorerUrl, type SwapDirection, PM_AMM_RISKS } from "@/lib/pmamm";
+import { makeClient, quote, toMicro, explorerUrl, marketState, type SwapDirection, PM_AMM_RISKS } from "@/lib/pmamm";
 
-export function TradePanel({ market, marketState }: { market: PublicKey; marketState: any }) {
+type Side = "YES" | "NO";
+
+export function TradePanel({ market, marketState: acct }: { market: PublicKey; marketState: any }) {
   const s = useSigner();
+  const [side, setSide] = useState<Side>("YES");
   const [amount, setAmount] = useState("1");
-  const [direction, setDirection] = useState<SwapDirection>("usdcToYes");
   const [slippageBps, setSlippageBps] = useState(100);
   const [busy, setBusy] = useState(false);
   const [tx, setTx] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
+  const direction: SwapDirection = side === "YES" ? "usdcToYes" : "usdcToNo";
+  const ms = useMemo(() => { try { return marketState(acct); } catch { return null; } }, [acct]);
+
   const q = useMemo(() => {
     try {
       const amt = parseFloat(amount || "0");
       if (!amt || amt <= 0) return null;
-      // USDC legs raw 6dp; outcome legs raw 6dp (approx human->micro for token legs in this UI; exactness via kit at send time uses raw)
       const amountInRaw = toMicro(amt);
-      return quote(marketState, direction, amountInRaw, slippageBps);
+      const quoteResult = quote(acct, direction, amountInRaw, slippageBps);
+      const priceBefore = ms?.price ?? 0.5;
+      const avg = amountInRaw > 0 ? quoteResult.outRaw / amountInRaw : priceBefore;
+      const impact = priceBefore > 0 ? Math.abs((avg / priceBefore - 1) * 100) : 0;
+      return { ...quoteResult, avg, impact };
     } catch { return null; }
-  }, [amount, direction, marketState, slippageBps]);
+  }, [amount, direction, acct, slippageBps, ms]);
 
-  const canTrade = marketState && !marketState.resolved && marketState.secondsLeft > 0;
+  const canTrade = ms && !ms.resolved && ms.secondsLeft > 0;
+
+  function chooseSide(next: Side) { setSide(next); setErr(null); setTx(null); }
+  function setQuick(v: number) { setAmount(String(v)); }
 
   async function onTrade() {
     setErr(null); setTx(null);
-    if (!s.anchorWallet) { setErr("No signer. Use a burner or connect a wallet."); return; }
+    if (!s.anchorWallet) { setErr(s.mode === "wallet" ? "Select and connect a wallet first, or use the burner." : "No signer yet — a burner is created on load."); return; }
     const amt = parseFloat(amount || "0");
     if (!amt || amt <= 0) { setErr("Enter a positive amount."); return; }
     setBusy(true);
     try {
       const client = makeClient(s.connection, s.anchorWallet);
-      const amountInMicro = toMicro(amt);
-      const minOut = q?.minOutputMicro ?? 0;
-      const sig = await client.send.swap(market, direction, amountInMicro, minOut);
+      const sig = await client.send.swap(market, direction, toMicro(amt), q?.minOutputMicro ?? 0);
       setTx(sig);
     } catch (e: any) {
       const m = e?.message ?? String(e);
-      if (/6007|Slippage/i.test(m)) setErr("Slippage exceeded — price moved past your limit. Re-quote and retry, or raise slippage. (No partial mocked fill.)");
-      else if (/3012|AccountNotInitialized/i.test(m)) setErr("Missing token account — the app prepares YES/NO accounts; retry.");
-      else if (/0x1|insufficient/i.test(m)) setErr("Insufficient funds. On devnet, claim free test funds first.");
-      else setErr(m.slice(0, 300));
+      if (/6007|Slippage/i.test(m)) setErr("Price moved past your limit. Re-quote or raise slippage; no partial fill is simulated.");
+      else if (/3012|AccountNotInitialized/i.test(m)) setErr("Missing token account — app prepares YES/NO accounts; retry.");
+      else if (/0x1|insufficient/i.test(m)) setErr("Insufficient test funds. Claim free devnet funds in the header.");
+      else setErr(m.slice(0, 240));
     } finally { setBusy(false); }
   }
 
   return (
-    <div className="card">
-      <h3 className="font-semibold">Trade</h3>
-      {!canTrade && <p className="text-sm muted" style={{ marginTop: 8 }}>Market resolved or expired — no swaps. Claim winnings on the resolution section.</p>}
-      <div className="grid gap-3" style={{ marginTop: 12 }}>
-        <label className="text-sm">Direction
-          <select className="card" style={{ width: "100%", padding: 8, marginTop: 4 }} value={direction} onChange={(e) => setDirection(e.target.value as SwapDirection)}>
-            <option value="usdcToYes">Buy YES (USDC→YES)</option>
-            <option value="usdcToNo">Buy NO (USDC→NO)</option>
-            <option value="yesToUsdc">Sell YES (YES→USDC)</option>
-            <option value="noToUsdc">Sell NO (NO→USDC)</option>
-            <option value="yesToNo">YES→NO</option>
-            <option value="noToYes">NO→YES</option>
-          </select>
-        </label>
-        <label className="text-sm">Amount <span className="muted">(USDC or outcome tokens)</span>
-          <input className="card num" style={{ width: "100%", padding: 8, marginTop: 4 }} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </label>
-        <label className="text-sm">Slippage: <span className="num">{(slippageBps / 100).toFixed(2)}%</span>
-          <input type="range" min={10} max={1000} step={10} value={slippageBps} onChange={(e) => setSlippageBps(parseInt(e.target.value))} style={{ width: "100%" }} />
-        </label>
-        {q ? (
-          <div className="text-sm num card" style={{ background: "var(--paper)" }}>
-            <div className="flex justify-between"><span>You receive (est.)</span><span>{q.outHuman.toFixed(4)}</span></div>
-            <div className="flex justify-between"><span>Fee (2% USDC leg)</span><span>{q.feeHuman.toFixed(4)}</span></div>
-            <div className="flex justify-between"><span>Min out (slippage)</span><span>{(q.minOutputMicro / 1e6).toFixed(4)}</span></div>
-            <div className="muted text-xs" style={{ marginTop: 4 }}>Exact pm-AMM quote (accrual-rescaled, fee incl.). Verify against `simulateTransaction`. Not a guaranteed fill.</div>
-          </div>
-        ) : <p className="text-sm muted">Enter amount for an exact pm-AMM quote.</p>}
-        <button className={`btn ${direction.startsWith("usdcToNo") || direction === "noToUsdc" || direction === "noToYes" ? "btn-no" : "btn-yes"}`} disabled={busy || !canTrade || !s.anchorWallet} onClick={onTrade}>
-          {busy ? "Submitting…" : "Trade on pm-AMM"}
-        </button>
-        {err && <div className="text-sm" style={{ color: "var(--no)" }}>{err}</div>}
-        {tx && <div className="text-sm"><a href={explorerUrl(tx)} target="_blank" rel="noreferrer">View transaction on explorer ↗</a> <span className="num text-xs muted">{tx.slice(0, 8)}…</span></div>}
+    <div className="card" aria-label="Trade ticket">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+        <span className="h3">Trade ticket</span>
+        <span className="muted num" style={{ fontSize: 12 }}>mUSDC balance · devnet</span>
       </div>
-      <details style={{ marginTop: 12 }}><summary className="text-xs muted">Honest pm-AMM risks</summary><ul className="text-xs muted">{PM_AMM_RISKS.map((r, i) => <li key={i}>{r}</li>)}</ul></details>
+
+      <div className="side-toggle">
+        <button className={`side-btn ${side === "YES" ? "active-yes" : ""}`} onClick={() => chooseSide("YES")}>
+          <span className="side-label yes-text">Buy YES</span>
+          <span className="side-price num">{((ms?.price ?? 0.5) * 100).toFixed(1)}¢</span>
+        </button>
+        <button className={`side-btn ${side === "NO" ? "active-no" : ""}`} onClick={() => chooseSide("NO")}>
+          <span className="side-label no-text">Buy NO</span>
+          <span className="side-price num">{((1 - (ms?.price ?? 0.5)) * 100).toFixed(1)}¢</span>
+        </button>
+      </div>
+
+      <div className="field">
+        <label htmlFor="trade-amount"><span>Amount (mUSDC)</span><span className="field-hint">Slippage <span className="num">{(slippageBps / 100).toFixed(2)}%</span></span></label>
+        <input id="trade-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <input type="range" min={10} max={1000} step={10} value={slippageBps} onChange={(e) => setSlippageBps(parseInt(e.target.value))} style={{ width: "100%", marginTop: 8 }} aria-label="Slippage tolerance" />
+        <div className="quick-amounts">
+          {[1, 5, 10, 25].map((v) => <button key={v} className="quick-amt num" onClick={() => setQuick(v)}>{v} mUSDC</button>)}
+        </div>
+      </div>
+
+      {q ? (
+        <div className="quote-box">
+          <div className="quote-row"><span className="q-label">Est. shares received</span><span className="q-val num">{q.outHuman.toFixed(4)} {side}</span></div>
+          <div className="quote-row"><span className="q-label">Avg. price / share</span><span className="q-val num">{q.avg.toFixed(4)} mUSDC</span></div>
+          <div className="quote-row"><span className="q-label">pm-AMM fee (2%)</span><span className="q-val num">{q.feeHuman.toFixed(4)}</span></div>
+          <div className="quote-row"><span className="q-label">Price impact</span><span className="q-val num">{q.impact.toFixed(2)}%</span></div>
+          <div className="quote-row"><span className="q-label">Min out (slippage)</span><span className="q-val num">{(q.minOutputMicro / 1e6).toFixed(4)}</span></div>
+          <div className="quote-row" style={{ borderTop: "1px dashed var(--line)", marginTop: 6, paddingTop: 10 }}>
+            <span className="q-label" style={{ color: "var(--ink)", fontWeight: 600 }}>Max payout if right</span>
+            <span className={`q-val num ${side === "YES" ? "yes-text" : "no-text"}`}>{q.outHuman.toFixed(4)} USDC</span>
+          </div>
+        </div>
+      ) : <div className="notice info">Enter an amount to see the exact pm-AMM quote (accrual-rescaled, fee included).</div>}
+
+      <button className={`btn btn-lg ${side === "YES" ? "btn-yes" : "btn-no"}`} disabled={busy || !canTrade || !s.anchorWallet} onClick={onTrade}>
+        {busy ? "Submitting…" : `Confirm devnet trade · ${side}`}
+      </button>
+      {!canTrade && <div className="notice info" style={{ marginTop: 8 }}>Market resolved or expired — no swaps. Claim winnings instead.</div>}
+      {err && <div className="notice error" role="alert">{err}</div>}
+      {tx && <div className="notice success">Order filled on PREDICT pm-AMM. <a href={explorerUrl(tx)} target="_blank" rel="noreferrer">View tx ↗</a> <span className="num">{tx.slice(0, 8)}…</span></div>}
+      <details style={{ marginTop: 12 }}><summary className="muted" style={{ fontSize: 12, cursor: "pointer" }}>Honest pm-AMM limits</summary><ul className="muted" style={{ fontSize: 11, paddingLeft: 16 }}>{PM_AMM_RISKS.map((r, i) => <li key={i}>{r}</li>)}</ul></details>
     </div>
   );
 }
