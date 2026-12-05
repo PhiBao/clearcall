@@ -22,7 +22,7 @@ a { color:inherit; }
 
 /* chrome */
 .accent-bar { height:4px; background:var(--accent); width:100%; }
-.app-header { border-bottom:1px solid var(--line); background:var(--bg-page); position:sticky; top:0; z-index:40; height:60px; }
+.app-header { border-bottom:1px solid var(--line); background:var(--bg-page); position:fixed; top:0; left:0; right:0; z-index:40; height:60px; }
 /* One fixed-height row: no wrapping/shake when the wallet control changes width. */
 .header-inner { max-width:1120px; margin:0 auto; padding:10px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:nowrap; min-height:56px; height:56px !important; max-height:56px; box-sizing:border-box; }
 .brand { flex:0 0 auto; }
@@ -46,7 +46,7 @@ a { color:inherit; }
 .session-bar { display:flex; align-items:center; gap:8px; }
 .burner-pill { display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:var(--r-pill); padding:6px 12px; font-size:12px; }
 .burner-dot { width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 3px var(--accent-tint); }
-.app-main { max-width:1120px; margin:0 auto; padding:32px 24px 64px; }
+.app-main { max-width:1120px; margin:0 auto; padding:92px 24px 64px; }
 .app-footer { border-top:1px solid var(--line); background:var(--bg-paper); font-size:12px; color:var(--muted); }
 .footer-inner { max-width:1120px; margin:0 auto; padding:20px 24px; display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; }
 
