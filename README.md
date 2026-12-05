@@ -46,7 +46,7 @@ Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Sola
 - **What's new built during hackathon vs reused**: **built fresh** consumer app + integration + verifiable-resolution UX + crowd-liquidity + retention + proof + tests; **reused (disclosed MIT)**: `@pm-amm/sdk`, PREDICT pm-AMM program, Solana libs, RPC/data providers, Next.js. **No prior Clearcall.**
 
 ## Provenance
-- **AI tools**: **AI-assisted** (spec/steering/planning + code); disclosed; honest; no fake. **Planning artifacts**: `build/`, `docs/discovery/`, `notes/`. (`AGENTS.md`/`FOUNDER.md` intentionally **not committed**; standards source is `~/common`. Event has no AI rule; we disclose anyway.)
+- **AI tools**: **AI-assisted** (spec/steering/planning + code); disclosed; honest; no fake. **Planning artifacts**: `build/`, `docs/discovery/`, `notes/`.. Event has no AI rule; we disclose anyway.
 - **Built during hackathon vs reused**: above. 
 
 ## Architecture
