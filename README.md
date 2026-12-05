@@ -34,7 +34,7 @@ Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Sola
 - Verifiable community markets **without** trusting one resolver or funding liquidity alone; pm-AMM **uniform-LVR + dynamic liquidity + commitment vaults + on-chain proof + transparent + optional verifiable resolution + retention** made consumer-simple. **Not "it uses AI/blockchain."** 
 - **Honest**: pm-AMM itself has **no oracle + manual resolution + not audited + LVR + sum-to-1 + single-key + PoC**; we don't claim trustless-oracle; optional adapter + dispute disclosed; **not insurance.**
 
-## Hackathon relevance (`AGENTS.md` §12 + §23)
+## Hackathon relevance
 - **Event**: Solana Foundation "Perps and Prediction Markets" (hackathons.solana.com/hackathons/perps-and-prediction-markets). **Selected track: main track (prediction + consumer; what's-new).** 
 - **Partner prize applied for: PREDICT pm-AMM (Spark)** — only paid partner; **pm-AMM core not mock; repo + short demo + real on-chain traction; gap-filling; $1k + raise**. (≤3; no forcing; infra-only RPC + read-only data.) 
 - **Sponsor integration map** (what + exact files):
@@ -49,7 +49,7 @@ Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Sola
 - **AI tools**: **AI-assisted** (spec/steering/planning + code); disclosed; honest; no fake. **Planning artifacts**: `build/`, `docs/discovery/`, `notes/`. (`AGENTS.md`/`FOUNDER.md` intentionally **not committed**; standards source is `~/common`. Event has no AI rule; we disclose anyway.)
 - **Built during hackathon vs reused**: above. 
 
-## Architecture (`AGENTS.md` §9` + `build/ARCHITECTURE.md`)
+## Architecture
 - **Backend decision**: **no custom backend core; no Rust; no own on-chain program; no own token; no DB-core.** Frontend + existing **pm-AMM** + Solana RPC + wallet + read-only data + **minimal serverless edge** (`app/api/*`: secret-protected proxies + optional keeper + traction + optional AI); **chain = truth.** TS. 
 - **Frontend**: pnpm + TS + React19 + Next15; **`@pm-amm/sdk@0.2`, `@solana/web3.js@1.98`, `@anchor-lang/core`, `@solana/spl-token`, wallet-adapter, burner`.** 
 - **On-chain**: PREDICT pm-AMM. **Resolution**: `lib/resolution`. **Data**: `lib/data`. **Diagrams**: `docs/diagrams`. 
@@ -63,7 +63,7 @@ Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Sola
 ## Demo
 - Live app + **4-min** `docs/discovery/DEMO.md`. Judge no-real-funds. **No video.** 
 
-## Verification (`AGENTS.md` §21`) — honest
+## Verification — honest
 - **Implemented + real + live + onchain + externally verifiable**: pm-AMM create/fund/trade/resolve/claim (devnet txs); proof; not mocked core. 
 - **Mocked/simulated**: **none for core**; demo fixtures labeled (devnet test mUSDC + burner + seeded markets + cached reads) not fake functionality; **devnet ≠ mainnet; not audited; not trustless; honest known issues** (`notes/KNOWN_ISSUES.md`, `notes/SECURITY.md`). 
 - **Tests**: `pnpm test` (quoting honesty + resolution honesty). 
