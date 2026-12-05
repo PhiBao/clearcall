@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import { useSigner } from "@/lib/solana/useSigner";
 import { makeClient, quote, toMicro, explorerUrl, marketState, type SwapDirection, PM_AMM_RISKS } from "@/lib/pmamm";
+import { quoteView } from "@/lib/pmamm/quoteView";
 
 type Side = "YES" | "NO";
 
@@ -24,10 +25,8 @@ export function TradePanel({ market, marketState: acct }: { market: PublicKey; m
       if (!amt || amt <= 0) return null;
       const amountInRaw = toMicro(amt);
       const quoteResult = quote(acct, direction, amountInRaw, slippageBps);
-      const priceBefore = ms?.price ?? 0.5;
-      const avg = amountInRaw > 0 ? quoteResult.outRaw / amountInRaw : priceBefore;
-      const impact = priceBefore > 0 ? Math.abs((avg / priceBefore - 1) * 100) : 0;
-      return { ...quoteResult, avg, impact };
+      const view = quoteView(quoteResult, direction, amountInRaw, ms?.price ?? 0.5);
+      return { ...quoteResult, ...view };
     } catch { return null; }
   }, [amount, direction, acct, slippageBps, ms]);
 
