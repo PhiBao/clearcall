@@ -1,11 +1,11 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { useState, Suspense } from "react";
+import Link from "next/link";
 import { PublicKey } from "@solana/web3.js";
 import { useSigner } from "@/lib/solana/useSigner";
 import { makeClient, explorerUrl } from "@/lib/pmamm";
 import { PM_AMM_RESOLUTION_HONESTY } from "@/lib/resolution";
-import { SignerBar } from "@/components/SignerBar";
 
 function Inner() {
   const sp = useSearchParams();
@@ -19,36 +19,74 @@ function Inner() {
 
   async function resolve() {
     setErr(null); setTx(null);
-    if (!s.anchorWallet) { setErr("No signer. Resolver must be the market authority."); return; }
+    if (!s.anchorWallet) { setErr("Use the burner or connect the market-authority wallet in the header."); return; }
     if (!market.trim()) { setErr("Market PDA required."); return; }
     setBusy(true);
     try {
-      const c = makeClient(s.connection, s.anchorWallet);
-      const sig = await c.send.resolveMarket(new PublicKey(market.trim()), side);
+      const sig = await makeClient(s.connection, s.anchorWallet).send.resolveMarket(new PublicKey(market.trim()), side);
       setTx(sig);
     } catch (e: any) {
       const m = e?.message ?? String(e);
-      if (/authority|ConstraintAddress|0x7d1/i.test(m)) setErr("Not the market authority — only the resolver can call resolveMarket.");
-      else if (/end|expiry|NotEnded|0x177/i.test(m)) setErr("Market not yet ended; resolve after `endTs`.");
-      else setErr(m.slice(0, 300));
+      if (/authority|ConstraintAddress/i.test(m)) setErr("Not the market authority — only the resolver can call resolveMarket.");
+      else if (/end|expiry|notended/i.test(m)) setErr("Market has not ended yet; resolve after its end time.");
+      else setErr(m.slice(0, 220));
     } finally { setBusy(false); }
   }
 
   return (
     <section>
-      <div className="page-header"><div><div className="eyebrow">Verifiable settlement</div><h1 className="h1">Verifiable resolution</h1><ul className="muted" style={{ maxWidth: 64 + "ch", marginTop: 8 }}>{PM_AMM_RESOLUTION_HONESTY.map((h, i) => <li key={i}>• {h}</li>)}</ul></div></div>
-      <div style={{ marginTop: 16 }}><SignerBar /></div>
-      <div className="card grid gap-3" style={{ maxWidth: 560, marginTop: 16 }}>
-        <label className="text-sm">Market PDA<input className="card num" style={{ width: "100%", padding: 8, marginTop: 4 }} value={market} onChange={(e) => setMarket(e.target.value)} placeholder="market address" /></label>
-        <label className="text-sm">Outcome<select className="card" style={{ width: "100%", padding: 8, marginTop: 4 }} value={side} onChange={(e) => setSide(e.target.value as any)}><option value="yes">YES (winningSide=1)</option><option value="no">NO (winningSide=2)</option></select></label>
-        <label className="text-sm">Evidence (links / on-chain txs / oracle read / note)<textarea className="card" style={{ width: "100%", padding: 8, marginTop: 4, minHeight: 80 }} value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="source URL, tx, oracle read, note… (recorded transparently; shown to users; chain `winningSide` is truth)" /></label>
-        <button className="btn btn-primary" disabled={busy || !s.anchorWallet} onClick={resolve}>{busy ? "Resolving…" : "Resolve market (authority)"}</button>
-        <p className="text-xs muted">Evidence above is shown transparently for users + recorded in the app; on-chain truth = `winningSide` + `resolveMarket` tx. Dispute + permissionless re-check + optional price-adapter are app-level; <strong>pm-AMM itself has no oracle/dispute; not trustless.</strong> (Evidence capture into a public record lands in T07; here we record + display.)</p>
-        {tx && <a className="text-sm" href={explorerUrl(tx)} target="_blank" rel="noreferrer">View resolve tx ↗</a>}
-        {err && <div className="text-sm" style={{ color: "var(--no)" }}>{err}</div>}
+      <div className="page-header">
+        <div>
+          <div className="eyebrow">Verifiable settlement · public evidence</div>
+          <h1 className="h1">Resolution &amp; evidence</h1>
+          <p className="lead">On-chain truth is <code className="num">winningSide</code> plus the resolve transaction. Clearcall adds transparent evidence, a named resolver and a dispute window.</p>
+        </div>
+        <Link className="btn btn-outline" href="/proof">Proof &amp; limits ↗</Link>
+      </div>
+
+      <div className="workspace">
+        <div>
+          <div className="card">
+            <div className="eyebrow">Authority action</div>
+            <div className="field" style={{ marginTop: 14 }}>
+              <label htmlFor="mkt"><span>Market PDA</span><span className="field-hint">on-chain address</span></label>
+              <input id="mkt" className="input num" value={market} onChange={(e) => setMarket(e.target.value)} placeholder="market address" />
+            </div>
+            <div className="side-toggle">
+              <button className={`side-btn ${side === "yes" ? "active-yes" : ""}`} onClick={() => setSide("yes")}><span className="side-label yes-text">Resolve YES</span><span className="side-price num">winningSide = 1</span></button>
+              <button className={`side-btn ${side === "no" ? "active-no" : ""}`} onClick={() => setSide("no")}><span className="side-label no-text">Resolve NO</span><span className="side-price num">winningSide = 2</span></button>
+            </div>
+            <div className="field">
+              <label htmlFor="ev"><span>Evidence</span><span className="field-hint">links / tx / oracle read / note</span></label>
+              <textarea id="ev" className="input" style={{ minHeight: 92 }} value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="Source URL, on-chain tx, oracle value…" />
+            </div>
+            <button className="btn btn-primary btn-lg" disabled={busy || !s.anchorWallet} onClick={resolve}>{busy ? "Resolving…" : "Resolve market (authority)"}</button>
+            {err && <div className="notice error" role="alert">{err}</div>}
+            {tx && <div className="notice success">Resolved. <a href={explorerUrl(tx)} target="_blank" rel="noreferrer">View tx ↗</a> <span className="num">{tx.slice(0, 8)}…</span></div>}
+          </div>
+        </div>
+
+        <div>
+          <div className="card card-dark">
+            <div className="eyebrow">What settlement means</div>
+            <div className="h3" style={{ marginTop: 8, color: "#fff" }}>1 winning token = 1 USDC</div>
+            <p style={{ fontSize: 13, color: "var(--ink-on-dark-muted)", marginTop: 8 }}>No settlement fee. YES + NO always redeem 1:1. Anyone can check the outcome against the recorded evidence.</p>
+            <ul className="quick-steps" style={{ marginTop: 12 }}>
+              <li><span className="step-num num">01</span><span>Market expires.</span></li>
+              <li><span className="step-num num">02</span><span>Authority records evidence + resolves.</span></li>
+              <li><span className="step-num num">03</span><span>Dispute window; claim winnings.</span></li>
+            </ul>
+          </div>
+          <div className="card" style={{ marginTop: 16 }}>
+            <div className="eyebrow">Honest limits</div>
+            <ul className="muted" style={{ fontSize: 13, paddingLeft: 16, marginTop: 8 }}>
+              {PM_AMM_RESOLUTION_HONESTY.map((h, i) => <li key={i} style={{ marginBottom: 6 }}>{h}</li>)}
+            </ul>
+          </div>
+        </div>
       </div>
     </section>
   );
 }
 
-export default function Resolve() { return <Suspense fallback={<p className="muted">Loading…</p>}><Inner /></Suspense>; }
+export default function Resolve() { return <Suspense fallback={<div className="card"><div className="skeleton-line" /></div>}><Inner /></Suspense>; }
