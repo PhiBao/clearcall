@@ -46,7 +46,7 @@ Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Sola
 - **What's new built during hackathon vs reused**: **built fresh** consumer app + integration + verifiable-resolution UX + crowd-liquidity + retention + proof + tests; **reused (disclosed MIT)**: `@pm-amm/sdk`, PREDICT pm-AMM program, Solana libs, RPC/data providers, Next.js. **No prior Clearcall.**
 
 ## Provenance
-- **AI tools**: **AI-assisted** (spec/steering/planning + code); disclosed; honest; no fake. **Planning artifacts**: `build/`, `docs/discovery/`, `notes/`.. Event has no AI rule; we disclose anyway.
+- **AI tools**: **AI-assisted** (spec/steering/planning + code); disclosed; honest; no fake. Event has no AI rule; we disclose anyway.
 - **Built during hackathon vs reused**: above. 
 
 ## Architecture
@@ -61,18 +61,18 @@ Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Sola
 - **Devnet**; PREDICT faucet; burner; no real funds. **Don't paste mainnet secret keys anywhere.**
 
 ## Demo
-- Live app + **4-min** `docs/discovery/DEMO.md`. Judge no-real-funds. **No video.** 
+- Live app. Judge no-real-funds. **No video.** 
 
 ## Verification — honest
 - **Implemented + real + live + onchain + externally verifiable**: pm-AMM create/fund/trade/resolve/claim (devnet txs); proof; not mocked core. 
-- **Mocked/simulated**: **none for core**; demo fixtures labeled (devnet test mUSDC + burner + seeded markets + cached reads) not fake functionality; **devnet ≠ mainnet; not audited; not trustless; honest known issues** (`notes/KNOWN_ISSUES.md`, `notes/SECURITY.md`). 
+- **Mocked/simulated**: **none for core**; demo fixtures labeled (devnet test mUSDC + burner + seeded markets + cached reads) not fake functionality; **devnet ≠ mainnet; not audited; not trustless; honest known issues.** 
 - **Tests**: `pnpm test` (quoting honesty + resolution honesty). 
 
 ## Security + reliability
-No secrets; read-only; tx safety; slippage; authority; failure states; **not audited; pm-AMM disclosed; honest; not insurance.** `notes/SECURITY.md`. 
+No secrets; read-only; tx safety; slippage; authority; failure states; **not audited; pm-AMM disclosed; honest; not insurance.** 
 
 ## Limitations + roadmap
-MWP; pm-AMM not audited; no oracle on pm-AMM; manual + optional verifiable; RPC rate limits; optional proxy env in this env; accuracy partial; known issues. Post: mainnet after audit + resolution adapter + keeper + indexing + paid RPC; Spark; community markets; retention. `notes/KNOWN_ISSUES.md`. 
+MWP; pm-AMM not audited; no oracle on pm-AMM; manual + optional verifiable; RPC rate limits; optional proxy env in this env; accuracy partial; known issues. Post: mainnet after audit + resolution adapter + keeper + indexing + paid RPC; Spark; community markets; retention. 
 
 ## Hackathon
 Clearcall · Solana Foundation perps/prediction · main + PREDICT · honest. **No submission by agent; Gate 3.**

@@ -12,3 +12,6 @@ build-out/
 AGENTS.md
 FOUNDER.md
 .diagram-design
+build/
+docs/discovery/
+notes/
