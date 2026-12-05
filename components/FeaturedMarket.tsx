@@ -15,13 +15,13 @@ export function FeaturedMarket({ rows, loading }: { rows: MarketRow[]; loading: 
               {loading ? "Reading pm-AMM markets…" : top ? top.name : "No active markets yet"}
             </div>
             <div className="muted" style={{ marginTop: 6, fontSize: 13 }}>
-              {top ? `${shortAddr(top.pda)} · ends ${new Date(top.endTs * 1000).toLocaleString()}` : "Create the first verifiable question."}
+              {loading ? "Reading on-chain state…" : top ? `${shortAddr(top.pda)} · ends ${new Date(top.endTs * 1000).toLocaleString()}` : "Create the first verifiable question."}
             </div>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12, marginTop: 20 }}>
             <div>
               <div className="num" style={{ fontSize: 28, lineHeight: "30px", fontWeight: 500, color: "var(--accent)" }}>{top ? `${(top.price * 100).toFixed(1)}% YES` : "—"}</div>
-              <div className="num muted" style={{ fontSize: 13 }}>{top ? `${top.liquidityUsdc.toFixed(2)} mUSDC pool` : "devnet"}</div>
+              <div className="num muted" style={{ fontSize: 13 }}>{loading ? "—" : top ? `${top.liquidityUsdc.toFixed(2)} mUSDC depth` : "devnet"}</div>
             </div>
             {top ? <Link className="btn btn-teal btn-sm" href={`/market/${top.id || top.pda}`}>Trade ↗</Link> : <Link className="btn btn-teal btn-sm" href="/create">Create ↗</Link>}
           </div>

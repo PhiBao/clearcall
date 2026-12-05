@@ -28,10 +28,9 @@ export function useMarkets() {
           const resolved = !!a.resolved;
           if (resolved || endTs <= now) continue; // active only; resolved shown in proof/track
           let price = 0.5;
-          try { price = marketState(a as any, now).price; } catch { /* keep display neutral */ }
-          const reserveYes = Number(a.reserveYes?.toString?.() ?? 0) / 1e6;
-          const reserveNo = Number(a.reserveNo?.toString?.() ?? 0) / 1e6;
-          out.push({ id: a.marketId?.toString?.() ?? a.marketId ?? "", pda: m.publicKey.toBase58(), name, price, secondsLeft: Math.max(0, endTs - now), resolved, winningSide: Number(a.winningSide?.toString?.() ?? 0), liquidityUsdc: reserveYes + reserveNo, endTs });
+          let liquidityUsdc = 0;
+          try { const state = marketState(a as any, now); price = state.price; liquidityUsdc = (state.x + state.y) / 1e6; } catch { /* keep display neutral */ }
+          out.push({ id: a.marketId?.toString?.() ?? a.marketId ?? "", pda: m.publicKey.toBase58(), name, price, secondsLeft: Math.max(0, endTs - now), resolved, winningSide: Number(a.winningSide?.toString?.() ?? 0), liquidityUsdc, endTs });
         }
         out.sort((x, y) => y.liquidityUsdc - x.liquidityUsdc);
         if (!cancelled) { setRows(out); setLoading(false); }
