@@ -24,9 +24,9 @@ a { color:inherit; }
 .accent-bar { height:4px; background:var(--accent); width:100%; }
 .app-header { border-bottom:1px solid var(--line); background:var(--bg-page); position:fixed; top:0; left:0; right:0; z-index:40; height:60px; }
 /* One fixed-height row: no wrapping/shake when the wallet control changes width. */
-.header-inner { max-width:1120px; margin:0 auto; padding:10px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:nowrap; min-height:56px; height:56px !important; max-height:56px; box-sizing:border-box; }
+.header-inner { max-width:1320px; margin:0 auto; padding:10px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:nowrap; min-height:56px; height:56px !important; max-height:56px; box-sizing:border-box; }
 .brand { flex:0 0 auto; }
-.nav-tabs { flex:1 1 auto; justify-content:center; overflow-x:auto; overflow-y:hidden; white-space:nowrap; scrollbar-width:none; }
+.nav-tabs { display:flex; flex:1 1 auto; gap:2px; flex-wrap:nowrap !important; justify-content:center; overflow-x:auto; overflow-y:hidden; white-space:nowrap; scrollbar-width:none; min-width:0; }
 .nav-tabs::-webkit-scrollbar { display:none; }
 .session-bar { flex:0 0 auto; }
 .session-bar .wallet-adapter-button { height:32px; padding:0 10px; font-size:12px; border-radius:var(--r-btn); background:var(--bg-page); color:var(--ink); border:1px solid var(--line); }
@@ -40,8 +40,8 @@ a { color:inherit; }
 .brand { display:flex; align-items:center; gap:10px; background:none; border:0; cursor:pointer; padding:0; color:var(--ink); }
 .brand-wordmark { font-size:18px; font-weight:700; letter-spacing:-.03em; }
 .env-tag { font-size:10px; text-transform:uppercase; letter-spacing:.08em; border:1px solid var(--line); border-radius:var(--r-pill); padding:2px 8px; color:var(--muted); }
-.nav-tabs { display:flex; gap:4px; flex-wrap:wrap; }
-.nav-tab { background:none; border:0; padding:6px 10px; font-size:13px; font-weight:500; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; }
+
+.nav-tab { flex:0 0 auto; white-space:nowrap; background:none; border:0; padding:6px 9px; font-size:13px; font-weight:500; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; text-decoration:none; }
 .nav-tab.active { color:var(--ink); border-bottom-color:var(--accent-ink); }
 .session-bar { display:flex; align-items:center; gap:8px; }
 .burner-pill { display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:var(--r-pill); padding:6px 12px; font-size:12px; }
