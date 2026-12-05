@@ -22,9 +22,9 @@ a { color:inherit; }
 
 /* chrome */
 .accent-bar { height:4px; background:var(--accent); width:100%; }
-.app-header { border-bottom:1px solid var(--line); background:var(--bg-page); position:sticky; top:0; z-index:40; }
+.app-header { border-bottom:1px solid var(--line); background:var(--bg-page); position:sticky; top:0; z-index:40; height:60px; }
 /* One fixed-height row: no wrapping/shake when the wallet control changes width. */
-.header-inner { max-width:1120px; margin:0 auto; padding:10px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:nowrap; min-height:56px; height:56px; box-sizing:border-box; }
+.header-inner { max-width:1120px; margin:0 auto; padding:10px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:nowrap; min-height:56px; height:56px !important; max-height:56px; box-sizing:border-box; }
 .brand { flex:0 0 auto; }
 .nav-tabs { flex:1 1 auto; justify-content:center; overflow-x:auto; overflow-y:hidden; white-space:nowrap; scrollbar-width:none; }
 .nav-tabs::-webkit-scrollbar { display:none; }

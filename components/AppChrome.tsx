@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { WalletMultiButton } from "@solana/wallet-adapter-react-ui";
+import { useWalletModal } from "@solana/wallet-adapter-react-ui";
 import { useSigner } from "@/lib/solana/useSigner";
 import { shortAddr } from "@/lib/solana";
 
@@ -25,6 +25,7 @@ function Mark() {
 
 function SessionBar() {
   const s = useSigner();
+  const { setVisible } = useWalletModal();
   const [sol, setSol] = useState<number | null>(null);
   const [faucetMsg, setFaucetMsg] = useState<string | null>(null);
 
@@ -48,11 +49,14 @@ function SessionBar() {
         <span className="num">{s.pubkey ? shortAddr(s.pubkey.toBase58(), 4) : "no session"}</span>
         <span className="num muted">{sol === null ? "—" : `${sol.toFixed(2)} SOL`}</span>
       </div>
-      {s.mode === "wallet" ? (
-        <WalletMultiButton />
-      ) : (
-        <button className="btn btn-outline btn-sm" onClick={s.chooseWallet}>Connect wallet</button>
-      )}
+      {/* Stable control: never swap DOM on click. Modal opens via provider; width fixed so header cannot reflow. */}
+      <button
+        className="btn btn-outline btn-sm"
+        style={{ minWidth: 112, height: 32 }}
+        onClick={() => { s.chooseWallet(); setVisible(true); }}
+      >
+        {s.wallet.connected && s.wallet.publicKey ? shortAddr(s.wallet.publicKey.toBase58(), 4) : "Connect wallet"}
+      </button>
       <button className={`btn btn-sm ${s.mode === "burner" ? "btn-teal" : "btn-outline"}`} onClick={s.useBurner}>Burner</button>
       {s.isDevnet && <button className="btn btn-outline btn-sm" onClick={fund}>+ Test USDC/SOL</button>}
       {faucetMsg && <span className="muted" style={{ fontSize: 11 }}>{faucetMsg}</span>}
