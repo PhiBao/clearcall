@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>pm-AMM transaction flow</title>
+<style>body{background:#F7F5F0;color:#0E1116;font-family:system-ui;margin:24px}svg{max-width:100%;height:auto}</style>
+<h1 style="font:600 18px system-ui">Transaction / settlement sequence (honest; on-chain truth)</h1>
+<svg viewBox="0 0 760 230" role="img" aria-labelledby="tx-title tx-desc"><title id="tx-title">pm-AMM transaction flow</title><desc id="tx-desc">Create, fund, swap, resolve, claim on pm-AMM; user signs; on-chain proof.</desc>
+<defs><marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#5A6270"/></marker></defs>
+<g font-family="system-ui" font-size="11" fill="#0E1116">
+<rect x="10" y="80" width="120" height="60" rx="8" fill="#FFFFFF" stroke="#CFCBC2"/><text x="70" y="105" text-anchor="middle" font-weight="600">Create</text><text x="70" y="122" text-anchor="middle" font-size="10">initializeMarket</text>
+<rect x="160" y="80" width="120" height="60" rx="8" fill="#FFFFFF" stroke="#CFCBC2"/><text x="220" y="105" text-anchor="middle" font-weight="600">Fund</text><text x="220" y="122" text-anchor="middle" font-size="10">LP / vault commit</text>
+<rect x="310" y="80" width="120" height="60" rx="8" fill="#FFFFFF" stroke="#CFCBC2"/><text x="370" y="105" text-anchor="middle" font-weight="600">Trade</text><text x="370" y="122" text-anchor="middle" font-size="10">swap · 2% · minOut</text>
+<rect x="460" y="80" width="130" height="60" rx="8" fill="#FFFFFF" stroke="#0F766E"/><text x="525" y="105" text-anchor="middle" font-weight="600" fill="#0F766E">Resolve</text><text x="525" y="122" text-anchor="middle" font-size="10">authority · after endTs</text>
+<rect x="620" y="80" width="130" height="60" rx="8" fill="#FFFFFF" stroke="#CFCBC2"/><text x="685" y="105" text-anchor="middle" font-weight="600">Claim</text><text x="685" y="122" text-anchor="middle" font-size="10">1=1 USDC · LP</text>
+<g stroke="#5A6270" fill="none" marker-end="url(#a)"><line x1="130" y1="110" x2="160" y2="110"/><line x1="280" y1="110" x2="310" y2="110"/><line x1="430" y1="110" x2="460" y2="110"/><line x1="590" y1="110" x2="620" y2="110"/></g>
+<text x="10" y="170" font-size="10" fill="#5A6270">user signs each tx · confirm · on-chain proof · no mocked · `winningSide` · not trustless-oracle · not audited</text>
+</g></svg>

@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><title>Clearcall architecture</title>
+<style>body{background:#F7F5F0;color:#0E1116;font-family:system-ui,sans-serif;margin:24px}svg{max-width:100%;height:auto}</style>
+<h1 style="font:600 18px system-ui">Clearcall architecture — how it works + trust boundaries</h1>
+<svg viewBox="0 0 760 340" role="img" aria-labelledby="arch-title arch-desc">
+<title id="arch-title">Clearcall architecture</title><desc id="arch-desc">User app reads and signs on pm-AMM via Solana RPC; optional serverless edge protects keys; read-only oracle and data sources; chain is truth.</desc>
+<defs><marker id="a" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L7,3 L0,6 Z" fill="#5A6270"/></marker></defs>
+<g font-family="system-ui" font-size="12" fill="#0E1116">
+<!-- user -->
+<rect x="20" y="140" width="120" height="60" rx="8" fill="#FFFFFF" stroke="#CFCBC2"/><text x="80" y="165" text-anchor="middle" font-weight="600">User</text><text x="80" y="183" text-anchor="middle" fill="#5A6270" font-size="10">burner / wallet</text>
+<!-- app -->
+<rect x="180" y="120" width="150" height="100" rx="8" fill="#FFFFFF" stroke="#0F766E"/><text x="255" y="150" text-anchor="middle" font-weight="600">Clearcall</text><text x="255" y="168" text-anchor="middle" font-size="10">Next.js · pm-AMM SDK</text><text x="255" y="184" text-anchor="middle" font-size="10">no secrets client</text><text x="255" y="200" text-anchor="middle" font-size="10">sign own tx</text>
+<!-- edge -->
+<rect x="180" y="250" width="150" height="60" rx="8" fill="#FFFFFF" stroke="#CFCBC2" stroke-dasharray="4,3"/><text x="255" y="275" text-anchor="middle" font-weight="600">serverless edge</text><text x="255" y="292" text-anchor="middle" font-size="10">server-only keys · proxy · keeper</text>
+<!-- rpc -->
+<rect x="380" y="120" width="150" height="100" rx="8" fill="#FFFFFF" stroke="#CFCBC2"/><text x="455" y="150" text-anchor="middle" font-weight="600">Solana RPC</text><text x="455" y="168" text-anchor="middle" font-size="10">multi-RPC + cache</text><text x="455" y="184" text-anchor="middle" font-size="10">Helius/OrbitFlare/…</text>
+<!-- pmamm -->
+<rect x="580" y="120" width="160" height="100" rx="8" fill="#FFFFFF" stroke="#0F766E" stroke-width="2"/><text x="660" y="150" text-anchor="middle" font-weight="600" fill="#0F766E">pm-AMM</text><text x="660" y="168" text-anchor="middle" font-size="10">GV1FMGHRY…</text><text x="660" y="184" text-anchor="middle" font-size="10">PREDICT · chain = truth</text><text x="660" y="200" text-anchor="middle" font-size="10">not audited · no oracle</text>
+<!-- data sources -->
+<rect x="380" y="260" width="150" height="60" rx="8" fill="#FFFFFF" stroke="#CFCBC2" stroke-dasharray="4,3"/><text x="455" y="285" text-anchor="middle" font-weight="600">read-only data</text><text x="455" y="302" text-anchor="middle" font-size="10">CoinGecko/Nansen/Pyth</text>
+<g stroke="#5A6270" fill="none" marker-end="url(#a)">
+<line x1="140" y1="170" x2="180" y2="170"/>
+<line x1="330" y1="170" x2="380" y2="170"/>
+<line x1="530" y1="170" x2="580" y2="170"/>
+<line x1="255" y1="220" x2="255" y2="250"/>
+<line x1="330" y1="280" x2="380" y2="285"/>
+<line x1="330" y1="285" x2="455" y2="260"/>
+</g>
+</g></svg>

@@ -1,0 +1,1 @@
+Clearcall diagrams. Self-contained HTML + inline SVG; Clearcall tokens (not diagram-design defaults; `.diagram-design` custom-unsaved marker). Static, reduced-motion safe. Only diagrams answering real questions. Produced applying diagram-design principles (not running its geometry checker; honest). No decoration.
