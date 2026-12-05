@@ -15,3 +15,4 @@ FOUNDER.md
 build/
 docs/discovery/
 notes/
+*.tsbuildinfo
