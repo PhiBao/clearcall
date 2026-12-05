@@ -23,7 +23,7 @@ function Mark() {
   </svg>);
 }
 
-function SessionBar() {
+function SessionBar({ onAction }: { onAction?: () => void }) {
   const s = useSigner();
   const { setVisible } = useWalletModal();
   const [sol, setSol] = useState<number | null>(null);
@@ -39,7 +39,7 @@ function SessionBar() {
   async function fund() {
     setFaucetMsg(null);
     const r = await s.fundBurner();
-    setFaucetMsg(r.ok ? "Test funds claimed. Refresh in a moment." : r.status === 429 ? "Faucet limit: 1 per wallet per hour." : "Faucet unavailable; nothing fake. Try later.");
+    setFaucetMsg(r.ok ? "Test funds claimed. Refresh shortly." : r.status === 429 ? "Faucet limit: 1 per wallet per hour." : "Faucet unavailable; nothing fake. Try later.");
   }
 
   return (
@@ -49,24 +49,39 @@ function SessionBar() {
         <span className="num">{s.pubkey ? shortAddr(s.pubkey.toBase58(), 4) : "no session"}</span>
         <span className="num muted">{sol === null ? "—" : `${sol.toFixed(2)} SOL`}</span>
       </div>
-      {/* Stable control: never swap DOM on click. Modal opens via provider; width fixed so header cannot reflow. */}
-      <button
-        className="btn btn-outline btn-sm"
-        style={{ minWidth: 112, height: 32 }}
-        onClick={() => { s.chooseWallet(); setVisible(true); }}
-      >
+      <button className="btn btn-outline btn-sm session-connect" style={{ minWidth: 112, height: 32 }} onClick={() => { s.chooseWallet(); setVisible(true); onAction?.(); }}>
         {s.wallet.connected && s.wallet.publicKey ? shortAddr(s.wallet.publicKey.toBase58(), 4) : "Connect wallet"}
       </button>
-      <button className={`btn btn-sm ${s.mode === "burner" ? "btn-teal" : "btn-outline"}`} onClick={s.useBurner}>Burner</button>
+      <button className={`btn btn-sm ${s.mode === "burner" ? "btn-teal" : "btn-outline"}`} onClick={() => { s.useBurner(); onAction?.(); }}>Burner</button>
       {s.isDevnet && <button className="btn btn-outline btn-sm" onClick={fund}>+ Test USDC/SOL</button>}
       {faucetMsg && <span className="muted" style={{ fontSize: 11 }}>{faucetMsg}</span>}
     </div>
   );
 }
 
+function MiniSession() {
+  const s = useSigner();
+  return (
+    <div className="mini-session" aria-label="Current session">
+      <span className="burner-dot" />
+      <span className="num">{s.pubkey ? shortAddr(s.pubkey.toBase58(), 4) : "—"}</span>
+    </div>
+  );
+}
+
 export function AppChrome() {
   const path = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => { setMenuOpen(false); }, [path]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [menuOpen]);
+
   const active = (t: { href: string; match?: string }) => t.match ? path?.startsWith(t.match) : path === t.href;
+
   return (<>
     <div className="accent-bar" aria-hidden="true" />
     <header className="app-header">
@@ -76,7 +91,30 @@ export function AppChrome() {
           {TABS.map((t, i) => <Link key={`${t.label}-${i}`} href={t.href} className={`nav-tab ${active(t) ? "active" : ""}`}>{t.label}</Link>)}
         </nav>
         <SessionBar />
+        <div className="mobile-controls">
+          <MiniSession />
+          <button
+            className="menu-toggle"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <span className={`menu-glyph ${menuOpen ? "open" : ""}`} aria-hidden="true"><i /><i /><i /></span>
+          </button>
+        </div>
       </div>
+
+      {menuOpen && (
+        <div className="mobile-panel" role="dialog" aria-label="Navigation and session">
+          <nav className="mobile-nav" aria-label="Mobile primary">
+            {TABS.map((t, i) => (
+              <Link key={`${t.label}-${i}`} href={t.href} className={`mobile-nav-link ${active(t) ? "active" : ""}`} onClick={() => setMenuOpen(false)}>{t.label}</Link>
+            ))}
+          </nav>
+          <SessionBar onAction={() => setMenuOpen(false)} />
+          <p className="mobile-note">Devnet · test funds only · no real funds.</p>
+        </div>
+      )}
     </header>
   </>);
 }
