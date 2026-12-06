@@ -5,7 +5,9 @@ import { PublicKey } from "@solana/web3.js";
 import { connection } from "@/lib/solana";
 import { readOnlyClient, marketState, accountUrl, PM_AMM_RISKS, type MarketAccount } from "@/lib/pmamm";
 import { TradePanel } from "@/components/TradePanel";
+import { ClaimsPanel } from "@/components/ClaimsPanel";
 import { winningSideLabel } from "@/lib/resolution";
+import { findResolutionRecord, type SavedResolution } from "@/lib/resolution/store";
 
 function CurveCard({ price }: { price: number }) {
   const x = 20 + Math.max(0, Math.min(1, price)) * 480;
@@ -30,6 +32,7 @@ export default function MarketPage({ params }: { params: Promise<{ id: string }>
   const [acct, setAcct] = useState<MarketAccount | null>(null);
   const [pda, setPda] = useState<PublicKey | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [savedRecord, setSavedRecord] = useState<SavedResolution | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,7 +41,7 @@ export default function MarketPage({ params }: { params: Promise<{ id: string }>
         const client = readOnlyClient(connection());
         const p = /^\d+$/.test(id) ? client.marketPda(Number(id)) : new PublicKey(id);
         const m = await client.fetchMarket(p);
-        if (!cancelled) { setAcct(m); setPda(p); }
+        if (!cancelled) { setAcct(m); setPda(p); try { setSavedRecord(findResolutionRecord(p.toBase58())); } catch { /* local only */ } }
       } catch (e: any) { if (!cancelled) setErr(e?.message ?? String(e)); }
     })();
     return () => { cancelled = true; };
@@ -75,9 +78,22 @@ export default function MarketPage({ params }: { params: Promise<{ id: string }>
                   <Link className="btn btn-outline btn-sm" href={`/resolve?market=${pda.toBase58()}`}>Inspect evidence</Link>
                 </div>
               </div>
+              {savedRecord && (
+                <div className="card" style={{ marginTop: 16 }}>
+                  <div className="eyebrow">Saved resolution record (this browser)</div>
+                  <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
+                    {savedRecord.side.toUpperCase()} · {new Date(savedRecord.at).toLocaleString()} · resolver <span className="num">{savedRecord.resolver.slice(0, 6)}…</span> · <a href={accountUrl(savedRecord.tx)} target="_blank" rel="noreferrer">tx ↗</a>
+                  </p>
+                  {savedRecord.evidence && <p className="muted" style={{ fontSize: 12, marginTop: 6, whiteSpace: "pre-wrap" }}>{savedRecord.evidence.slice(0, 400)}</p>}
+                  <p className="muted" style={{ fontSize: 11, marginTop: 6 }}>On-chain winningSide is truth; this is a local evidence copy.</p>
+                </div>
+              )}
               <details className="card" style={{ marginTop: 16 }}><summary className="eyebrow" style={{ cursor: "pointer" }}>Honest pm-AMM limits</summary><ul className="muted" style={{ fontSize: 12, paddingLeft: 16 }}>{PM_AMM_RISKS.map((r, i) => <li key={i}>{r}</li>)}</ul></details>
             </div>
-            <TradePanel market={pda} marketState={acct} />
+            <div style={{ display: "grid", gap: 16 }}>
+              <TradePanel market={pda} marketState={acct} />
+              <ClaimsPanel market={pda} acct={acct} />
+            </div>
           </div>
         </>
       )}

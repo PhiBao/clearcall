@@ -1,12 +1,86 @@
-export default async function TrackRecord() {
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { useSigner } from "@/lib/solana/useSigner";
+import { DEVNET_USDC_MINT, MAINNET_USDC_MINT, explorerUrl } from "@/lib/pmamm";
+import { shortAddr } from "@/lib/solana";
+
+interface SigRow { sig: string; slot: number; time: number | null; err: boolean }
+
+export default function TrackRecord() {
+  const s = useSigner();
+  const [solBal, setSolBal] = useState<string | null>(null);
+  const [usdcBal, setUsdcBal] = useState<string | null>(null);
+  const [sigs, setSigs] = useState<SigRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    if (!s.pubkey) { setLoading(false); return; }
+    setLoading(true); setErr(null);
+    try {
+      const conn = s.connection;
+      const [lamports, sigList] = await Promise.all([
+        conn.getBalance(s.pubkey),
+        conn.getSignaturesForAddress(s.pubkey, { limit: 25 }),
+      ]);
+      setSolBal((lamports / 1e9).toFixed(4));
+      setSigs(sigList.map((x) => ({ sig: x.signature, slot: x.slot, time: x.blockTime ?? null, err: !!x.err })));
+      const mint = s.isDevnet ? DEVNET_USDC_MINT : MAINNET_USDC_MINT;
+      try {
+        const ata = getAssociatedTokenAddressSync(mint, s.pubkey);
+        const b = await conn.getTokenAccountBalance(ata);
+        setUsdcBal(b.value.uiAmountString ?? "0");
+      } catch { setUsdcBal("0"); }
+    } catch (e: any) {
+      setErr(e?.message ?? String(e));
+    } finally { setLoading(false); }
+  }, [s.pubkey, s.connection, s.isDevnet]);
+
+  useEffect(() => { load(); }, [load]);
+
   return (
     <section>
-      <div className="page-header"><div><div className="eyebrow">Proof &amp; accuracy</div><h1 className="h1">Track record</h1><p className="lead">Verifiable accuracy + retained LP, read from chain — not a marketing dashboard. Per-user accuracy scoring (`winningSide` vs your position; reproducible) + LP retained + sharing land in T12. We never invent scores.</p></div></div>
-      <div className="stat-strip" style={{ marginTop: 16 }}><div className="stat-cell"><div className="stat-label">Markets resolved</div><div className="stat-value num">on-chain</div></div><div className="stat-cell"><div className="stat-label">Accuracy</div><div className="stat-value num">verifiable</div></div><div className="stat-cell"><div className="stat-label">LP retained</div><div className="stat-value num">on-chain</div></div><div className="stat-cell"><div className="stat-label">Volume</div><div className="stat-value num">not invented</div></div></div>
-      <div className="card" style={{ marginTop: 16 }}>
-        <p className="muted text-sm">Connect/use a burner to see your on-chain activity. Accuracy = your side vs `winningSide`, verifiable on explorer. LP = retained shares + `claimLpResiduals` + protocol/creator fee share (2% split 50/50). No fake retention.</p>
-        <a className="btn btn-ghost" href="/proof" style={{ marginTop: 12 }}>See proof</a>
+      <div className="page-header">
+        <div>
+          <div className="eyebrow">Proof &amp; accuracy · this session</div>
+          <h1 className="h1">Track record</h1>
+          <p className="lead">Your real activity for this signer: balances and recent signatures, read live from Solana. Accuracy is only claimable from resolved positions — we never invent scores.</p>
+        </div>
+        <button className="btn btn-outline" onClick={load} disabled={loading}>{loading ? "Refreshing…" : "Refresh"}</button>
       </div>
+
+      <div className="stat-strip">
+        <div className="stat-cell"><div className="stat-label">Signer</div><div className="stat-value num" style={{ fontSize: 16, paddingTop: 6 }}>{s.pubkey ? shortAddr(s.pubkey.toBase58(), 6) : "—"}</div><div className="muted" style={{ fontSize: 11 }}>{s.mode === "burner" ? "burner · test-only" : "wallet"}</div></div>
+        <div className="stat-cell"><div className="stat-label">SOL balance</div><div className="stat-value num">{solBal ?? "—"}</div></div>
+        <div className="stat-cell"><div className="stat-label">{s.isDevnet ? "mUSDC balance" : "USDC balance"}</div><div className="stat-value num">{usdcBal ?? "—"}</div></div>
+        <div className="stat-cell"><div className="stat-label">Recent signatures</div><div className="stat-value num">{sigs.length}</div></div>
+      </div>
+
+      {err && <div className="notice error">Could not read activity: {err.slice(0, 160)}. Nothing is fabricated as a substitute.</div>}
+      {loading && <div className="card"><div className="skeleton-line" /><div className="skeleton-line" /></div>}
+      {!loading && !err && sigs.length === 0 && (
+        <div className="card">
+          <div className="h3">No recent activity for this signer yet</div>
+          <p className="muted" style={{ marginTop: 6 }}>Fund the burner in the header, then make one devnet trade. Signatures will appear here with explorer links.</p>
+          <Link className="btn btn-primary btn-sm" href="/" style={{ marginTop: 12 }}>Browse markets ↗</Link>
+        </div>
+      )}
+      {sigs.length > 0 && (
+        <div className="card">
+          <div className="eyebrow">Recent signatures (this signer)</div>
+          <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
+            {sigs.map((t) => (
+              <div key={t.sig} className="num" style={{ fontSize: 12, display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                <a href={explorerUrl(t.sig)} target="_blank" rel="noreferrer">{shortAddr(t.sig, 8)} ↗</a>
+                <span className="muted">slot {t.slot}{t.time ? ` · ${new Date(t.time * 1000).toLocaleString()}` : ""}{t.err ? " · errored" : ""}</span>
+              </div>
+            ))}
+          </div>
+          <p className="muted" style={{ fontSize: 11, marginTop: 10 }}>Accuracy/LP retention requires resolved-market positions and claims on the market page. This list is activity evidence, not a score.</p>
+        </div>
+      )}
     </section>
   );
 }

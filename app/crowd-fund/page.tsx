@@ -64,10 +64,10 @@ export default function CrowdFund() {
               <label htmlFor="vname"><span>Name</span><span className="field-hint">shown on-chain</span></label>
               <input id="vname" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Will SOL close above $70?" />
             </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 10 }}>
-              <div className="field"><label htmlFor="ch"><span>Commit</span></label><input id="ch" className="input num" value={commitHrs} onChange={(e) => setCommitHrs(e.target.value)} /></div>
-              <div className="field"><label htmlFor="mh"><span>Market (h)</span></label><input id="mh" className="input num" value={marketHrs} onChange={(e) => setMarketHrs(e.target.value)} /></div>
-              <div className="field"><label htmlFor="min"><span>Min total</span></label><input id="min" className="input num" value={minTotal} onChange={(e) => setMinTotal(e.target.value)} /></div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(150px, 100%), 1fr))", gap: 10 }}>
+              <div className="field"><label htmlFor="ch"><span>Commit window</span><span className="field-hint">hours</span></label><input id="ch" className="input num" value={commitHrs} onChange={(e) => setCommitHrs(e.target.value)} /></div>
+              <div className="field"><label htmlFor="mh"><span>Duration</span><span className="field-hint">hours</span></label><input id="mh" className="input num" value={marketHrs} onChange={(e) => setMarketHrs(e.target.value)} /></div>
+              <div className="field"><label htmlFor="min"><span>Min total</span><span className="field-hint">mUSDC</span></label><input id="min" className="input num" value={minTotal} onChange={(e) => setMinTotal(e.target.value)} /></div>
             </div>
             <button className="btn btn-primary btn-lg" disabled={busy || !s.anchorWallet} onClick={createVault}>{busy ? "Creating…" : "Create vault"}</button>
           </div>

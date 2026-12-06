@@ -14,6 +14,20 @@ export default function Create() {
   const [res, setRes] = useState<{ marketId: number; marketPda: string; signature: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
+  const [draftBusy, setDraftBusy] = useState(false);
+  const [draftMsg, setDraftMsg] = useState<string | null>(null);
+  async function draftWithAi() {
+    setDraftMsg(null); setDraftBusy(true);
+    try {
+      const res = await fetch("/api/ai/draft", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: name.trim() || "a clear Solana price question resolving this week", kind: "market-question" }) });
+      const json = await res.json().catch(() => null);
+      const draft = typeof json?.draft === "string" ? json.draft.trim() : null;
+      if (!res.ok || !draft) { setDraftMsg("AI drafting unavailable here; type the question manually — nothing is required."); return; }
+      setName(draft.split("\n")[0].slice(0, 64));
+      setDraftMsg("Draft applied. Edit to a checkable question before creating.");
+    } catch { setDraftMsg("AI drafting unavailable; type manually."); }
+    finally { setDraftBusy(false); }
+  }
   async function create() {
     setErr(null); setRes(null);
     if (!s.anchorWallet) { setErr(s.mode === "wallet" ? "Select and connect a wallet in the header, or switch to Burner." : "A burner session is being prepared; retry in a moment."); return; }
@@ -57,6 +71,10 @@ export default function Create() {
           <div className="field">
             <label htmlFor="liq"><span>Seed liquidity</span><span className="field-hint">mUSDC · you provide it</span></label>
             <input id="liq" className="input num" inputMode="decimal" value={liquidity} onChange={(e) => setLiquidity(e.target.value)} />
+          </div>
+          <div style={{ marginBottom: 12 }}>
+            <button className="btn btn-outline btn-sm" disabled={draftBusy} onClick={draftWithAi}>{draftBusy ? "Drafting…" : "Draft with AI (optional)"}</button>
+            {draftMsg && <span className="muted" style={{ fontSize: 12, marginLeft: 8 }}>{draftMsg}</span>}
           </div>
           <button className="btn btn-primary btn-lg" disabled={busy || !s.anchorWallet} onClick={create}>{busy ? "Creating on devnet…" : "Create market on pm-AMM"}</button>
           {err && <div className="notice error" role="alert">{err}</div>}

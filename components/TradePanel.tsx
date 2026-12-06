@@ -10,13 +10,15 @@ type Side = "YES" | "NO";
 export function TradePanel({ market, marketState: acct }: { market: PublicKey; marketState: any }) {
   const s = useSigner();
   const [side, setSide] = useState<Side>("YES");
+  const [kind, setKind] = useState<"buy" | "sell">("buy");
   const [amount, setAmount] = useState("1");
   const [slippageBps, setSlippageBps] = useState(100);
   const [busy, setBusy] = useState(false);
   const [tx, setTx] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const direction: SwapDirection = side === "YES" ? "usdcToYes" : "usdcToNo";
+  const direction: SwapDirection = kind === "buy" ? (side === "YES" ? "usdcToYes" : "usdcToNo") : (side === "YES" ? "yesToUsdc" : "noToUsdc");
+  const isBuy = kind === "buy";
   const ms = useMemo(() => { try { return marketState(acct); } catch { return null; } }, [acct]);
 
   const q = useMemo(() => {
@@ -32,7 +34,7 @@ export function TradePanel({ market, marketState: acct }: { market: PublicKey; m
 
   const canTrade = ms && !ms.resolved && ms.secondsLeft > 0;
 
-  function chooseSide(next: Side) { setSide(next); setErr(null); setTx(null); }
+  function choose(nextKind: "buy" | "sell", next: Side) { setKind(nextKind); setSide(next); setErr(null); setTx(null); }
   function setQuick(v: number) { setAmount(String(v)); }
 
   async function onTrade() {
@@ -62,18 +64,26 @@ export function TradePanel({ market, marketState: acct }: { market: PublicKey; m
       </div>
 
       <div className="side-toggle">
-        <button className={`side-btn ${side === "YES" ? "active-yes" : ""}`} onClick={() => chooseSide("YES")}>
+        <button className={`side-btn ${kind === "buy" && side === "YES" ? "active-yes" : ""}`} onClick={() => choose("buy", "YES")}>
           <span className="side-label yes-text">Buy YES</span>
           <span className="side-price num">{((ms?.price ?? 0.5) * 100).toFixed(1)}¢</span>
         </button>
-        <button className={`side-btn ${side === "NO" ? "active-no" : ""}`} onClick={() => chooseSide("NO")}>
+        <button className={`side-btn ${kind === "buy" && side === "NO" ? "active-no" : ""}`} onClick={() => choose("buy", "NO")}>
           <span className="side-label no-text">Buy NO</span>
+          <span className="side-price num">{((1 - (ms?.price ?? 0.5)) * 100).toFixed(1)}¢</span>
+        </button>
+        <button className={`side-btn ${kind === "sell" && side === "YES" ? "active-yes" : ""}`} onClick={() => choose("sell", "YES")}>
+          <span className="side-label yes-text">Sell YES</span>
+          <span className="side-price num">{((ms?.price ?? 0.5) * 100).toFixed(1)}¢</span>
+        </button>
+        <button className={`side-btn ${kind === "sell" && side === "NO" ? "active-no" : ""}`} onClick={() => choose("sell", "NO")}>
+          <span className="side-label no-text">Sell NO</span>
           <span className="side-price num">{((1 - (ms?.price ?? 0.5)) * 100).toFixed(1)}¢</span>
         </button>
       </div>
 
       <div className="field">
-        <label htmlFor="trade-amount"><span>Amount (mUSDC)</span><span className="field-hint">Slippage <span className="num">{(slippageBps / 100).toFixed(2)}%</span></span></label>
+        <label htmlFor="trade-amount"><span>{isBuy ? "Amount (mUSDC)" : `Amount (${side} tokens)`}</span><span className="field-hint">Slippage <span className="num">{(slippageBps / 100).toFixed(2)}%</span></span></label>
         <input id="trade-amount" className="input num" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
         <input type="range" min={10} max={1000} step={10} value={slippageBps} onChange={(e) => setSlippageBps(parseInt(e.target.value))} style={{ width: "100%", marginTop: 8 }} aria-label="Slippage tolerance" />
         <div className="quick-amounts">
@@ -83,20 +93,20 @@ export function TradePanel({ market, marketState: acct }: { market: PublicKey; m
 
       {q ? (
         <div className="quote-box">
-          <div className="quote-row"><span className="q-label">Est. shares received</span><span className="q-val num">{q.outHuman.toFixed(4)} {side}</span></div>
+          <div className="quote-row"><span className="q-label">{isBuy ? "Est. shares received" : "Est. USDC received"}</span><span className="q-val num">{q.outHuman.toFixed(4)} {isBuy ? side : "mUSDC"}</span></div>
           <div className="quote-row"><span className="q-label">Avg. price / share</span><span className="q-val num">{q.avg.toFixed(4)} mUSDC</span></div>
           <div className="quote-row"><span className="q-label">pm-AMM fee (2%)</span><span className="q-val num">{q.feeHuman.toFixed(4)}</span></div>
           <div className="quote-row"><span className="q-label">Price impact</span><span className="q-val num">{q.impact.toFixed(2)}%</span></div>
           <div className="quote-row"><span className="q-label">Min out (slippage)</span><span className="q-val num">{(q.minOutputMicro / 1e6).toFixed(4)}</span></div>
           <div className="quote-row" style={{ borderTop: "1px dashed var(--line)", marginTop: 6, paddingTop: 10 }}>
-            <span className="q-label" style={{ color: "var(--ink)", fontWeight: 600 }}>Max payout if right</span>
+            <span className="q-label" style={{ color: "var(--ink)", fontWeight: 600 }}>{isBuy ? "Max payout if right" : "You receive (USDC)"}</span>
             <span className={`q-val num ${side === "YES" ? "yes-text" : "no-text"}`}>{q.outHuman.toFixed(4)} USDC</span>
           </div>
         </div>
       ) : <div className="notice info">Enter an amount to see the exact pm-AMM quote (accrual-rescaled, fee included).</div>}
 
       <button className={`btn btn-lg ${side === "YES" ? "btn-yes" : "btn-no"}`} disabled={busy || !canTrade || !s.anchorWallet} onClick={onTrade}>
-        {busy ? "Submitting…" : `Confirm devnet trade · ${side}`}
+        {busy ? "Submitting…" : `Confirm devnet ${isBuy ? "buy" : "sell"} · ${side}`}
       </button>
       {!canTrade && <div className="notice info" style={{ marginTop: 8 }}>Market resolved or expired — no swaps. Claim winnings instead.</div>}
       {err && <div className="notice error" role="alert">{err}</div>}

@@ -1,74 +1,113 @@
 "use client";
 import { useEffect, useState } from "react";
-import { connection } from "@/lib/solana";
-import { readOnlyClient, PROGRAM_ID, PM_AMM_RISKS, accountUrl } from "@/lib/pmamm";
+import Link from "next/link";
+import { PROGRAM_ID, PM_AMM_RISKS, accountUrl, explorerUrl } from "@/lib/pmamm";
 import { PM_AMM_RESOLUTION_HONESTY } from "@/lib/resolution";
+import { shortAddr } from "@/lib/solana";
+
+interface Traction {
+  ok: boolean;
+  clearcall?: {
+    builder: string; total: number; active: number; resolved: number; withLiquidity: number; depthUsdc: number;
+    recentTxCount: number;
+    markets: Array<{ id: string; pda: string; name: string; active: boolean; resolved: boolean; winningSide: number; endTs: number; depthUsdc: number }>;
+    recentTxs: Array<{ sig: string; market: string; slot: number; time: number | null; err: boolean }>;
+  };
+  global?: { total: number; active: number; resolved: number };
+  error?: string;
+  note?: string;
+  at?: number;
+}
 
 export default function Proof() {
-  const [stats, setStats] = useState<null | { total: number; active: number; resolved: number; withLiquidity: number }>(null);
+  const [data, setData] = useState<Traction | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     (async () => {
       try {
-        const all = await readOnlyClient(connection()).fetchAllMarkets(443);
-        const now = Math.floor(Date.now() / 1000);
-        let active = 0, resolved = 0, withLiquidity = 0;
-        for (const m of all) {
-          const a: any = m.account;
-          if (a.resolved) resolved++;
-          else if (Number(a.endTs?.toString?.() ?? a.endTs ?? 0) > now) active++;
-          const liq = Number(a.reserveYes?.toString?.() ?? 0) + Number(a.reserveNo?.toString?.() ?? 0);
-          if (liq > 0) withLiquidity++;
+        const res = await fetch("/api/traction", { cache: "no-store" });
+        const json = (await res.json()) as Traction;
+        if (!cancelled) {
+          if (!res.ok || !json.ok) setErr(json.error ?? `HTTP ${res.status}`);
+          else setData(json);
         }
-        setStats({ total: all.length, active, resolved, withLiquidity });
-      } catch (e: any) { setErr(e?.message ?? String(e)); }
+      } catch (e: any) { if (!cancelled) setErr(e?.message ?? String(e)); }
     })();
+    return () => { cancelled = true; };
   }, []);
+
+  const c = data?.clearcall;
 
   return (
     <section>
-      <div className="page-header"><div><div className="eyebrow">Proof &amp; accuracy · on-chain truth</div><h1 className="h1">Verifiable proof</h1><p className="lead">Real on-chain, independently checkable. We never fabricate numbers; devnet ≠ mainnet; pm-AMM not audited; honest. Core claim runs for real.</p></div></div>
+      <div className="page-header">
+        <div>
+          <div className="eyebrow">Proof &amp; accuracy · on-chain truth</div>
+          <h1 className="h1">Verifiable proof</h1>
+          <p className="lead">Real on-chain results, independently checkable. Clearcall numbers count only markets created by the Clearcall builder wallet — never global devnet noise passed off as ours.</p>
+        </div>
+      </div>
 
-      <div className="card" style={{ marginTop: 16 }}>
+      <div className="card">
         <h3 className="font-semibold">pm-AMM program (not a mock)</h3>
-        <div className="num text-xs" style={{ marginTop: 4 }}>{PROGRAM_ID.toBase58()}</div>
+        <div className="num" style={{ fontSize: 12, marginTop: 4 }}>{PROGRAM_ID.toBase58()}</div>
         <a className="text-sm" href={accountUrl(PROGRAM_ID.toBase58())} target="_blank" rel="noreferrer">View program on explorer ↗</a>
-        <div className="text-xs muted" style={{ marginTop: 4 }}>Open-source MIT; same program ID on devnet + mainnet; 34 instructions; on-chain solvency check per swap; `@pm-amm/sdk`. PREDICT. Not re-implemented.</div>
+        <div className="text-xs muted" style={{ marginTop: 4 }}>Open-source MIT; same program ID on devnet + mainnet; 34 instructions; on-chain solvency check per swap; <code className="num">@pm-amm/sdk</code>. PREDICT. Not re-implemented.</div>
       </div>
 
       <div className="card" style={{ marginTop: 16 }}>
-        <h3 className="font-semibold">On-chain market state (read live)</h3>
-        {err && <div className="text-sm" style={{ color: "var(--no)" }}>RPC rate-limited; nothing fake. <span className="num text-xs">{err}</span></div>}
-        {!stats && !err && <p className="muted text-sm">Reading chain…</p>}
-        {stats && (
-          <div className="grid grid-cols-4 gap-3 num" style={{ marginTop: 8 }}>
-            <div><div className="text-xs muted">Markets</div><div className="text-xl">{stats.total}</div></div>
-            <div><div className="text-xs muted">Active</div><div className="text-xl">{stats.active}</div></div>
-            <div><div className="text-xs muted">Resolved</div><div className="text-xl">{stats.resolved}</div></div>
-            <div><div className="text-xs muted">With liquidity</div><div className="text-xl">{stats.withLiquidity}</div></div>
-          </div>
+        <div className="eyebrow">Clearcall traction · builder markets</div>
+        {err && <div className="notice error">Traction read failed: {err.slice(0, 160)}. Nothing is shown as a substitute.</div>}
+        {!data && !err && <div className="skeleton-line" style={{ width: "60%" }} />}
+        {c && (
+          <>
+            <div className="stat-strip" style={{ marginTop: 12 }}>
+              <div className="stat-cell"><div className="stat-label">Clearcall markets</div><div className="stat-value num">{c.total}</div></div>
+              <div className="stat-cell"><div className="stat-label">Active</div><div className="stat-value num">{c.active}</div></div>
+              <div className="stat-cell"><div className="stat-label">Resolved</div><div className="stat-value num">{c.resolved}</div></div>
+              <div className="stat-cell"><div className="stat-label">Recent seeded txs</div><div className="stat-value num">{c.recentTxCount}</div></div>
+            </div>
+            <p className="text-xs muted">
+              Builder <span className="num">{shortAddr(c.builder, 6)}</span> · active depth <span className="num">{c.depthUsdc.toFixed(2)} mUSDC</span> (rescaled pm-AMM x+y) · with liquidity <span className="num">{c.withLiquidity}</span>.
+              {" "}Global devnet (noise, shown only for context): <span className="num">{data?.global?.total ?? "—"}</span> markets, <span className="num">{data?.global?.active ?? "—"}</span> active, <span className="num">{data?.global?.resolved ?? "—"}</span> resolved.
+            </p>
+            <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
+              {c.markets.map((m) => (
+                <div key={m.pda} style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+                  <Link href={`/market/${m.id || m.pda}`} className="font-semibold" style={{ textDecoration: "none" }}>{m.name || m.pda}</Link>
+                  <span className="muted num" style={{ fontSize: 12 }}>{m.resolved ? `resolved ${m.winningSide === 1 ? "YES" : m.winningSide === 2 ? "NO" : "?"}` : "active"} · depth {m.depthUsdc.toFixed(2)} · <a href={accountUrl(m.pda)} target="_blank" rel="noreferrer">account ↗</a></span>
+                </div>
+              ))}
+              {c.markets.length === 0 && <p className="muted text-sm">No builder markets found yet on this RPC. Seeding runs from the builder wallet; check again after seeding.</p>}
+            </div>
+            {c.recentTxs.length > 0 && (
+              <div style={{ marginTop: 14 }}>
+                <div className="eyebrow">Recent signatures on Clearcall markets</div>
+                <div style={{ display: "grid", gap: 4, marginTop: 8 }}>
+                  {c.recentTxs.map((t) => (
+                    <div key={t.sig} className="num" style={{ fontSize: 12 }}>
+                      <a href={explorerUrl(t.sig)} target="_blank" rel="noreferrer">{shortAddr(t.sig, 8)} ↗</a>
+                      <span className="muted"> · slot {t.slot}{t.err ? " · errored tx" : ""}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         )}
-        <p className="text-xs muted" style={{ marginTop: 8 }}>Counts include public devnet noise; Clearcall filters `endTs`/`resolved`. Per-user traction (users, swaps, volume, fees, LP, claims) reads chain + read-only providers (Nansen/CoinGecko) via server-proxy; <strong>never invented</strong>. See track record.</p>
+        <p className="text-xs muted" style={{ marginTop: 10 }}>{data?.note ?? "Devnet ≠ mainnet. Devnet mUSDC has no cash value; volume/fees are test activity and labeled as seeded where applicable."}</p>
       </div>
 
       <div className="card" style={{ marginTop: 16 }}>
-        <h3 className="font-semibold">Verifiable resolution</h3>
-        <ul className="text-sm muted">{PM_AMM_RESOLUTION_HONESTY.map((h, i) => <li key={i}>• {h}</li>)}</ul>
+        <div className="eyebrow">Verifiable resolution</div>
+        <ul className="text-sm muted" style={{ paddingLeft: 16 }}>{PM_AMM_RESOLUTION_HONESTY.map((h, i) => <li key={i} style={{ marginBottom: 6 }}>{h}</li>)}</ul>
       </div>
 
       <div className="card" style={{ marginTop: 16 }}>
-        <h3 className="font-semibold">Honest pm-AMM limits (not claiming otherwise)</h3>
-        <ul className="text-sm muted">{PM_AMM_RISKS.map((r, i) => <li key={i}>• {r}</li>)}</ul>
-      </div>
-
-      <div className="card" style={{ marginTop: 16 }}>
-        <h3 className="font-semibold">Proof artifacts</h3>
-        <ul className="text-sm muted">
-          <li>Public repo + meaningful commit history + README + `.env.example` + planning (`AGENTS.md`/`FOUNDER.md`/`build/`).</li>
-          <li>On-chain create / commit / swap / resolve / claim / LP txs on explorer (devnet; mainnet-ready).</li>
-          <li>1 winning token = 1 USDC; `YES+NO` redeem 1:1; no settlement fee; on-chain solvency per swap; `winningSide`. No mocked core.</li>
-        </ul>
+        <div className="eyebrow">Honest pm-AMM limits</div>
+        <ul className="text-sm muted" style={{ paddingLeft: 16 }}>{PM_AMM_RISKS.map((r, i) => <li key={i} style={{ marginBottom: 6 }}>{r}</li>)}</ul>
       </div>
     </section>
   );

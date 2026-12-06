@@ -1,21 +1,66 @@
 import { NextResponse } from "next/server";
-import { Connection, clusterApiUrl } from "@solana/web3.js";
+import { Connection, PublicKey, clusterApiUrl } from "@solana/web3.js";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { PROGRAM_ID, DEVNET_USDC_MINT } from "@/lib/pmamm";
+import { computeClearcallStats } from "@/lib/traction/clearcall";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// Real on-chain traction. NEVER fabricates. Counts are raw incl. public-devnet noise; clearly labeled.
+// Real on-chain traction, scoped honestly.
+// - clearcall: only markets whose authority is the Clearcall builder wallet
+//   (seeded markets). Recent txs = real signatures touching those PDAs.
+// - global: whole-program devnet counts, labeled raw/noisy. Never merged.
+// RPC failover: try candidates in order until one answers.
+function rpcCandidates(): string[] {
+  const env = process.env.SOLANA_RPC_URL;
+  const pub = clusterApiUrl("devnet");
+  const list = [env, pub].filter(Boolean) as string[];
+  return [...new Set(list)];
+}
+
 export async function GET() {
-  try {
-    const rpc = process.env.SOLANA_RPC_URL || clusterApiUrl("devnet");
-    const conn = new Connection(rpc, { commitment: "confirmed" });
-    const client = PmAmmClient.readOnly(conn, PROGRAM_ID, DEVNET_USDC_MINT);
-    const all = await client.fetchAllMarkets(443);
-    const now = Math.floor(Date.now() / 1000);
-    let active = 0, resolved = 0, withLiquidity = 0;
-    for (const m of all) { const a: any = m.account; if (a.resolved) resolved++; else if (Number(a.endTs?.toString?.() ?? a.endTs ?? 0) > now) active++; const liq = Number(a.reserveYes?.toString?.() ?? 0) + Number(a.reserveNo?.toString?.() ?? 0); if (liq > 0) withLiquidity++; }
-    return NextResponse.json({ ok: true, source: "on-chain", cluster: "devnet", note: "raw counts incl. public noise; filtered in app; NOT fabricated; mainnet differs", total: all.length, active, resolved, withLiquidity, at: now });
-  } catch (e: any) { return NextResponse.json({ ok: false, error: e?.message ?? String(e), note: "RPC issue; nothing fake" }, { status: 503 }); }
+  const candidates = rpcCandidates();
+  let lastError: unknown = null;
+  for (const rpc of candidates) {
+    try {
+      const conn = new Connection(rpc, { commitment: "confirmed" });
+      const client = PmAmmClient.readOnly(conn, PROGRAM_ID, DEVNET_USDC_MINT);
+      const all = await client.fetchAllMarkets(443);
+      const now = Math.floor(Date.now() / 1000);
+      let active = 0, resolved = 0;
+      for (const m of all) {
+        const a: any = m.account;
+        if (a.resolved) resolved++;
+        else if (Number(a.endTs?.toString?.() ?? a.endTs ?? 0) > now) active++;
+      }
+      const entries = all.map((m) => ({ pda: m.publicKey.toBase58(), account: m.account as never }));
+      const clear = computeClearcallStats(entries, now);
+
+      // Recent real signatures touching seeded (Clearcall) market PDAs. Capped, honest.
+      const recentTxs: Array<{ sig: string; market: string; slot: number; time: number | null; err: boolean }> = [];
+      for (const row of clear.markets.slice(0, 12)) {
+        try {
+          const sigs = await conn.getSignaturesForAddress(new PublicKey(row.pda), { limit: 25 });
+          for (const s of sigs) recentTxs.push({ sig: s.signature, market: row.pda, slot: s.slot, time: s.blockTime ?? null, err: !!s.err });
+        } catch { /* per-market RPC miss does not invalidate counts */ }
+      }
+      recentTxs.sort((a, b) => (b.time ?? 0) - (a.time ?? 0));
+
+      return NextResponse.json({
+        ok: true,
+        source: "on-chain",
+        cluster: "devnet",
+        rpc: (() => { try { return new URL(rpc).host; } catch { return "devnet"; } })(),
+        clearcall: { ...clear, recentTxCount: recentTxs.length, recentTxs: recentTxs.slice(0, 10) },
+        global: { total: all.length, active, resolved, note: "raw whole-program devnet incl. public noise; NOT Clearcall traction" },
+        note: "Clearcall scope = builder-authority markets only. Depth = rescaled pm-AMM x+y for active markets. No fabricated users/volume/fees.",
+        at: now,
+      });
+    } catch (e) {
+      lastError = e;
+      continue;
+    }
+  }
+  return NextResponse.json({ ok: false, error: lastError instanceof Error ? lastError.message : String(lastError), note: "all RPC candidates failed; nothing fake" }, { status: 503 });
 }

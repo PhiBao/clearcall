@@ -34,25 +34,40 @@ Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Sola
 - Verifiable community markets **without** trusting one resolver or funding liquidity alone; pm-AMM **uniform-LVR + dynamic liquidity + commitment vaults + on-chain proof + transparent + optional verifiable resolution + retention** made consumer-simple. **Not "it uses AI/blockchain."** 
 - **Honest**: pm-AMM itself has **no oracle + manual resolution + not audited + LVR + sum-to-1 + single-key + PoC**; we don't claim trustless-oracle; optional adapter + dispute disclosed; **not insurance.**
 
+### Why pm-AMM (not orderbook / LMSR / constant-product / parimutuel)
+
+- **Uniform LVR**: pm-AMM liquidity is time-decayed (`L_eff = L0·sqrt(T-t)`) so expected LP loss to arbitrage is a constant fraction regardless of price — matched to outcome tokens whose volatility rises near 50% and expiry, where CP/LMSR LPs bleed unevenly and can be wiped at expiry.
+- **Continuous LP yield + solvency**: dynamic withdrawal releases value to LPs over time; every swap enforces on-chain vault solvency; settlement is exactly 1 winning token = 1 USDC.
+- **Crowd bootstrapping**: commitment + bet vaults let a community fund liquidity before launch (committers become LPs, refunds if unmet) — an orderbook or parimutuel flow cannot launch tight, funded markets permissionlessly in one primitive.
+- **What Clearcall adds**: consumer UX, exact-quote ticket, transparent evidence records, optional advisory price reads, and scoped traction reporting on top of that engine. Not a re-implementation.
+
+### Seeded devnet traction (real txs, test money)
+
+Seeded 2026-12-06 via `scripts/seed-clearcall.cjs` (builder wallet, devnet mUSDC — no cash value):
+
+- 4 markets: `SOL above $65 by Dec 7`, `SOL above $70 by Dec 9`, `BTC above $100k by Dec 31`, `first seeded market resolves by Dec 8` (see `/proof` for live list + explorer links).
+- Builder swaps: 3 (YES/NO buys). Tester swaps: 2 fresh devnet wallets funded with builder-sent SOL + faucet mUSDC. Total seeded swaps at launch: **5**, plus creates/resolves/claims recorded as signatures on `/proof`.
+- Counts on `/proof` + `/api/traction` are scoped to builder-authority markets and labeled; global devnet counts are shown separately as noise/context. No organic mainnet users are claimed.
+
 ## Hackathon relevance
 - **Event**: Solana Foundation "Perps and Prediction Markets" (hackathons.solana.com/hackathons/perps-and-prediction-markets). **Selected track: main track (prediction + consumer; what's-new).** 
 - **Partner prize applied for: PREDICT pm-AMM (Spark)** — only paid partner; **pm-AMM core not mock; repo + short demo + real on-chain traction; gap-filling; $1k + raise**. (≤3; no forcing; infra-only RPC + read-only data.) 
 - **Sponsor integration map** (what + exact files):
-  - **PREDICT pm-AMM**: `lib/pmamm/*`, `lib/pmamm/pm-amm-helpers.ts`, `app/discover`, `app/market/[id]`, `app/create`, `app/crowd-fund`, `app/resolve`, `app/proof`, `app/api/traction`, `lib/resolution`. Program `GV1FMGHRY...`. Necessary core. 
-  - **RPC (Helius/OrbitFlare/Chainstack/public devnet)**: `lib/solana/*`, `app/api/*`. Reliability. 
-  - **CoinGecko**: `app/api/proxy/coingecko`, `lib/data`. Price evidence + market data (read-only). **Nansen**: `app/api/proxy/nansen`. On-chain proof/traction (read-only). **SoSoValue**: `lib/data`. **Pyth/Chainlink**: optional resolution reads (`lib/resolution` adapters T09). **NEAR AI**: `app/api/ai/draft`, `lib/ai`. Optional drafting. 
-  - **Solflare/World/Phoenix**: wallet connect / reference / not required (not cloned). 
+  - **PREDICT pm-AMM**: `lib/pmamm/*`, `lib/pmamm/pm-amm-helpers.ts`, `app/discover`, `app/market/[id]` (+ `components/ClaimsPanel.tsx`), `app/create`, `app/crowd-fund`, `app/resolve`, `app/proof`, `app/api/traction`, `lib/traction/clearcall.ts`, `scripts/seed-clearcall.cjs`. Program `GV1FMGHRY...`. Necessary core. 
+  - **RPC**: public devnet by default (`lib/solana/*`); server traction tries candidates in order (`app/api/traction/route.ts`). Helius/OrbitFlare keys, if set in server env, are candidates there; the client never holds keys. 
+  - **CoinGecko**: `app/api/proxy/coingecko` — used by the resolve page price check (advisory read appended to evidence; never auto-resolves). **NEAR AI**: `app/api/ai/draft` — optional question drafting on Create; works without it. Other data stubs were removed rather than claimed. 
+  - **Solflare/World/Phoenix**: wallet connect / reference only; not cloned and not required. 
 - **Judging criteria** ("could this be a real product people will actually use? real user + working end-to-end + belongs-on-Solana + quality execution + what's-new; pm-AMM bounty traction+depth+why+narrative+standalone"): addressed in product + proof + this README. 
 - **What's new built during hackathon vs reused**: **built fresh** consumer app + integration + verifiable-resolution UX + crowd-liquidity + retention + proof + tests; **reused (disclosed MIT)**: `@pm-amm/sdk`, PREDICT pm-AMM program, Solana libs, RPC/data providers, Next.js. **No prior Clearcall.**
 
 ## Provenance
-- **AI tools**: **AI-assisted** (spec/steering/planning + code); disclosed; honest; no fake. Event has no AI rule; we disclose anyway.
+- **AI tools**: **AI-assisted** (code + Juice-1 design brief for UI/UX direction, adapted to real pm-AMM data); disclosed; honest; no fake. Event has no AI rule; we disclose anyway.
 - **Built during hackathon vs reused**: above. 
 
 ## Architecture
 - **Backend decision**: **no custom backend core; no Rust; no own on-chain program; no own token; no DB-core.** Frontend + existing **pm-AMM** + Solana RPC + wallet + read-only data + **minimal serverless edge** (`app/api/*`: secret-protected proxies + optional keeper + traction + optional AI); **chain = truth.** TS. 
 - **Frontend**: pnpm + TS + React19 + Next15; **`@pm-amm/sdk@0.2`, `@solana/web3.js@1.98`, `@anchor-lang/core`, `@solana/spl-token`, wallet-adapter, burner`.** 
-- **On-chain**: PREDICT pm-AMM. **Resolution**: `lib/resolution`. **Data**: `lib/data`. **Diagrams**: `docs/diagrams`. 
+- **On-chain**: PREDICT pm-AMM. **Resolution**: `lib/resolution` (+ local evidence records). **Diagrams**: `docs/diagrams`. 
 
 ## Running
 - Node22 + pnpm. `pnpm install` → `cp .env.example .env` (fill server-only; **never commit**) → `pnpm dev`. 

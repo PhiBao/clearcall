@@ -6,6 +6,8 @@ import { PublicKey } from "@solana/web3.js";
 import { useSigner } from "@/lib/solana/useSigner";
 import { makeClient, explorerUrl } from "@/lib/pmamm";
 import { PM_AMM_RESOLUTION_HONESTY } from "@/lib/resolution";
+import { listResolutionRecords, saveResolutionRecord, type SavedResolution } from "@/lib/resolution/store";
+import { useEffect } from "react";
 
 function Inner() {
   const sp = useSearchParams();
@@ -15,6 +17,11 @@ function Inner() {
   const [busy, setBusy] = useState(false);
   const [tx, setTx] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [records, setRecords] = useState<SavedResolution[]>([]);
+  const [strike, setStrike] = useState("70");
+  const [priceInfo, setPriceInfo] = useState<string | null>(null);
+  const [priceBusy, setPriceBusy] = useState(false);
+  useEffect(() => { setRecords(listResolutionRecords()); }, []);
   const s = useSigner();
 
   async function resolve() {
@@ -25,12 +32,30 @@ function Inner() {
     try {
       const sig = await makeClient(s.connection, s.anchorWallet).send.resolveMarket(new PublicKey(market.trim()), side);
       setTx(sig);
+      const rec: SavedResolution = { market: market.trim(), side, evidence: evidence.trim(), tx: sig, resolver: s.pubkey?.toBase58() ?? "unknown", at: Date.now() };
+      setRecords(saveResolutionRecord(rec));
     } catch (e: any) {
       const m = e?.message ?? String(e);
       if (/authority|ConstraintAddress/i.test(m)) setErr("Not the market authority — only the resolver can call resolveMarket.");
       else if (/end|expiry|notended/i.test(m)) setErr("Market has not ended yet; resolve after its end time.");
       else setErr(m.slice(0, 220));
     } finally { setBusy(false); }
+  }
+
+  async function checkPrice() {
+    setPriceBusy(true); setPriceInfo(null);
+    try {
+      const res = await fetch("/api/proxy/coingecko?ids=solana&vs_currencies=usd", { cache: "no-store" });
+      const json = await res.json().catch(() => null);
+      const usd = json?.data?.solana?.usd;
+      if (!res.ok || typeof usd !== "number") { setPriceInfo("Live CoinGecko read unavailable here (server key/proxy). Enter the observed price manually below — evidence stays manual + disclosed."); return; }
+      const k = parseFloat(strike || "0");
+      const suggestion = usd >= k ? "YES (>= strike)" : "NO (< strike)";
+      const line = `CoinGecko SOL $${usd} at ${new Date().toISOString()} vs strike $${k} => ${suggestion} (suggestion only; verify source before resolving)`;
+      setPriceInfo(line);
+      setEvidence((e) => (e ? e + "\n" + line : line));
+    } catch { setPriceInfo("Price read failed; manual evidence only."); }
+    finally { setPriceBusy(false); }
   }
 
   return (
@@ -60,9 +85,33 @@ function Inner() {
               <label htmlFor="ev"><span>Evidence</span><span className="field-hint">links / tx / oracle read / note</span></label>
               <textarea id="ev" className="input" style={{ minHeight: 92 }} value={evidence} onChange={(e) => setEvidence(e.target.value)} placeholder="Source URL, on-chain tx, oracle value…" />
             </div>
+            <div className="quote-box">
+              <div className="eyebrow">Price check (optional, advisory)</div>
+              <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+                <input className="input num" style={{ flex: "1 1 160px" }} inputMode="decimal" value={strike} onChange={(e) => setStrike(e.target.value)} aria-label="Strike price in USD" placeholder="Strike USD" />
+                <button className="btn btn-outline btn-sm" disabled={priceBusy} onClick={checkPrice}>{priceBusy ? "Reading…" : "Check SOL price"}</button>
+              </div>
+              {priceInfo && <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>{priceInfo}</p>}
+              <p className="muted" style={{ fontSize: 11, marginTop: 6 }}>Appends a timestamped read to evidence. It never auto-resolves; the authority still calls resolveMarket.</p>
+            </div>
             <button className="btn btn-primary btn-lg" disabled={busy || !s.anchorWallet} onClick={resolve}>{busy ? "Resolving…" : "Resolve market (authority)"}</button>
             {err && <div className="notice error" role="alert">{err}</div>}
-            {tx && <div className="notice success">Resolved. <a href={explorerUrl(tx)} target="_blank" rel="noreferrer">View tx ↗</a> <span className="num">{tx.slice(0, 8)}…</span></div>}
+            {tx && <div className="notice success">Resolved and saved in this browser. <a href={explorerUrl(tx)} target="_blank" rel="noreferrer">View tx ↗</a> <span className="num">{tx.slice(0, 8)}…</span></div>}
+            {records.length > 0 && (
+              <div style={{ marginTop: 16 }}>
+                <div className="eyebrow">Saved resolution records (this browser)</div>
+                <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+                  {records.slice(0, 5).map((r) => (
+                    <div key={r.tx} style={{ fontSize: 12, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
+                      <span className="num">{r.market.slice(0, 6)}…{r.market.slice(-4)}</span> · {r.side.toUpperCase()} · <a href={explorerUrl(r.tx)} target="_blank" rel="noreferrer">tx ↗</a>
+                      <div className="muted" style={{ marginTop: 2 }}>{new Date(r.at).toLocaleString()} · resolver <span className="num">{r.resolver.slice(0, 6)}…</span></div>
+                      {r.evidence && <div className="muted" style={{ marginTop: 2, whiteSpace: "pre-wrap" }}>{r.evidence.slice(0, 240)}</div>}
+                    </div>
+                  ))}
+                </div>
+                <p className="muted" style={{ fontSize: 11, marginTop: 6 }}>Stored locally for transparency in this browser; on-chain winningSide + tx remain the source of truth.</p>
+              </div>
+            )}
           </div>
         </div>
 
