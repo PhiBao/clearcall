@@ -45,8 +45,8 @@ Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Sola
 
 Seeded 2026-12-06 via `scripts/seed-clearcall.cjs` (builder wallet, devnet mUSDC — no cash value):
 
-- 4 markets: `SOL above $65 by Dec 7`, `SOL above $70 by Dec 9`, `BTC above $100k by Dec 31`, `first seeded market resolves by Dec 8` (see `/proof` for live list + explorer links).
-- Builder swaps: 3 (YES/NO buys). Tester swaps: 2 fresh devnet wallets funded with builder-sent SOL + faucet mUSDC. Total seeded swaps at launch: **5**, plus creates/resolves/claims recorded as signatures on `/proof`.
+- 5 markets: `SOL above $65 by Dec 7`, `SOL above $70 by Dec 9`, `BTC above $100k by Dec 31`, `first seeded market resolves by Dec 8`, plus a full lifecycle market `SOL above $50 at resolution?` created, traded, resolved YES (CoinGecko $58.69) and claimed on devnet (see `/proof` + explorer links).
+- Builder swaps: 4 (YES/NO buys incl. lifecycle). Tester swaps: 2 fresh devnet wallets funded with builder-sent SOL + faucet mUSDC. Total seeded swaps: **6**, plus creates/resolves/claims recorded as signatures on `/proof`.
 - Counts on `/proof` + `/api/traction` are scoped to builder-authority markets and labeled; global devnet counts are shown separately as noise/context. No organic mainnet users are claimed.
 
 ## Hackathon relevance
