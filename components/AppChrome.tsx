@@ -121,13 +121,13 @@ function SessionBar({ onAction, toast = true }: { onAction?: () => void; toast?:
     if (!s.pubkey || s.mode === "wallet") return;
     const key = s.pubkey.toBase58();
     if (autoTried.current === key) return;
-    if (sol === null) return;
+    if (sol === null || usdc === null) return; // wait for both balances before deciding to fund
     autoTried.current = key;
     const minSol = s.isDemoBurner ? 0.05 : 0.02;
     const minUsdc = s.isDemoBurner ? 50 : 10;
     if (sol < minSol || Number(usdc ?? "0") < minUsdc) fund(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.pubkey, sol]);
+  }, [s.pubkey, sol, usdc]);
 
   useEffect(() => {
     if (!faucetMsg) return;
