@@ -53,24 +53,32 @@ export default function TrackRecord() {
       </div>
 
       <div className="stat-strip">
-        <div className="stat-cell"><div className="stat-label">Signer</div><div className="stat-value num" style={{ fontSize: 16, paddingTop: 6 }}>{s.pubkey ? shortAddr(s.pubkey.toBase58(), 6) : "—"}</div><div className="muted" style={{ fontSize: 11 }}>{s.mode === "burner" ? "burner · test-only" : "wallet"}</div></div>
+        <div className="stat-cell"><div className="stat-label">Signer</div><div className="stat-value num" style={{ fontSize: 16, paddingTop: 6 }}>{s.pubkey ? shortAddr(s.pubkey.toBase58(), 6) : "—"}</div><div className="muted" style={{ fontSize: 11 }}>{s.mode === "wallet" ? "wallet" : s.isDevWallet ? "dev wallet · local" : s.isDemoBurner ? "demo wallet · pre-funded" : "burner · test-only"}</div></div>
         <div className="stat-cell"><div className="stat-label">SOL balance</div><div className="stat-value num">{solBal ?? "—"}</div></div>
         <div className="stat-cell"><div className="stat-label">{s.isDevnet ? "mUSDC balance" : "USDC balance"}</div><div className="stat-value num">{usdcBal ?? "—"}</div></div>
         <div className="stat-cell"><div className="stat-label">Recent signatures</div><div className="stat-value num">{sigs.length}</div></div>
       </div>
 
-      <DevWalletCard />
-      {err && <div className="notice error">Could not read activity: {err.slice(0, 160)}. Nothing is fabricated as a substitute.</div>}
-      {loading && <div className="card"><div className="skeleton-line" /><div className="skeleton-line" /></div>}
-      {!loading && !err && sigs.length === 0 && (
-        <div className="card">
-          <div className="h3">No recent activity for this signer yet</div>
-          <p className="muted" style={{ marginTop: 6 }}>Fund the burner in the header, then make one devnet trade. Signatures will appear here with explorer links.</p>
-          <Link className="btn btn-primary btn-sm" href="/" style={{ marginTop: 12 }}>Browse markets ↗</Link>
-        </div>
-      )}
+      <div style={{ display: "grid", gap: 16 }}>
+        <DevWalletCard />
+        {err && <div className="notice error" style={{ marginTop: 0 }}>Could not read activity: {err.slice(0, 160)}. Nothing is fabricated as a substitute.</div>}
+        {loading && sigs.length === 0 && (
+          <div className="card" aria-busy="true">
+            <div className="eyebrow">Reading your on-chain activity…</div>
+            <div className="skeleton-line" style={{ width: "70%" }} />
+            <div className="skeleton-line" style={{ width: "45%", marginBottom: 0 }} />
+          </div>
+        )}
+        {!loading && !err && sigs.length === 0 && (
+          <div className="card">
+            <div className="h3">No recent activity for this signer yet</div>
+            <p className="muted" style={{ marginTop: 6 }}>The demo wallet is pre-funded in the header — make one devnet trade and signatures will appear here with explorer links.</p>
+            <Link className="btn btn-primary btn-sm" href="/" style={{ marginTop: 12 }}>Browse markets ↗</Link>
+          </div>
+        )}
+      </div>
       {sigs.length > 0 && (
-        <div className="card">
+        <div className="card" style={{ marginTop: 16 }}>
           <div className="eyebrow">Recent signatures (this signer)</div>
           <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
             {sigs.map((t) => (

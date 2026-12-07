@@ -12,6 +12,8 @@ type Filter = typeof FILTERS[number];
 export function MarketLedger({ rows, loading, error }: { rows: MarketRow[]; loading: boolean; error: string | null }) {
   const [filter, setFilter] = useState<Filter>("All");
   const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
+  useEffect(() => { setPage(0); }, [filter, q]);
   const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
 
   useEffect(() => {
@@ -19,14 +21,18 @@ export function MarketLedger({ rows, loading, error }: { rows: MarketRow[]; load
     return () => window.clearInterval(id);
   }, []);
 
-  const shown = rows.filter((r) => {
+  const PAGE_SIZE = 20;
+  const filtered = rows.filter((r) => {
     if (q && !r.name.toLowerCase().includes(q.toLowerCase())) return false;
     const expiredUnresolved = !r.resolved && isPastEnd(r.endTs, nowSec);
     if (filter === "Resolved") return r.resolved;
     if (filter === "Live") return !r.resolved && !expiredUnresolved;
     if (filter === "Crowd-funding") return !r.resolved && !expiredUnresolved && r.liquidityUsdc > 0;
     return true; // All: active (soonest first), then expired-unresolved, then resolved
-  }).slice(0, 100);
+  });
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages - 1);
+  const shown = filtered.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
 
   return (<>
     <div className="toolbar">
@@ -64,6 +70,13 @@ export function MarketLedger({ rows, loading, error }: { rows: MarketRow[]; load
             </div>
           );
         })}
+      </div>
+    )}
+    {filtered.length > PAGE_SIZE && (
+      <div className="pagination" aria-label="Market list pagination">
+        <button className="btn btn-outline btn-sm" disabled={safePage === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>← Prev</button>
+        <span className="muted num" style={{ fontSize: 12 }}>Page {safePage + 1} of {totalPages} · {filtered.length} markets</span>
+        <button className="btn btn-outline btn-sm" disabled={safePage >= totalPages - 1} onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}>Next →</button>
       </div>
     )}
   </>);

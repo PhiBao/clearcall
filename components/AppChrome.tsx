@@ -10,7 +10,6 @@ import { DEVNET_USDC_MINT, MAINNET_USDC_MINT } from "@/lib/pmamm";
 
 const TABS = [
   { href: "/", label: "Markets" },
-  { href: "/", label: "Trade", match: "/market" },
   { href: "/create", label: "Create" },
   { href: "/crowd-fund", label: "Crowd-fund" },
   { href: "/resolve", label: "Resolution" },
@@ -136,7 +135,7 @@ function SessionBar({ onAction, toast = true }: { onAction?: () => void; toast?:
     return () => window.clearTimeout(id);
   }, [faucetMsg]);
 
-  const modeLabel = s.mode === "wallet" ? "wallet" : s.isDevWallet ? "dev wallet (local)" : s.isDemoBurner ? "injected demo burner · pre-funded (devnet)" : "burner · test-only";
+  const modeLabel = s.mode === "wallet" ? "wallet" : s.isDevWallet ? "dev wallet (local)" : s.isDemoBurner ? "demo wallet · pre-funded devnet (shared)" : "burner · test-only";
 
   return (
     <div className="session-bar">
@@ -168,8 +167,8 @@ function SessionBar({ onAction, toast = true }: { onAction?: () => void; toast?:
           </div>
         )}
       </div>
-      <button className={`btn btn-sm ${s.mode !== "wallet" ? "btn-teal" : "btn-outline"}`} title={s.isDevWallet ? "Imported dev wallet in this browser (default signer)" : "Persistent test burner in this browser"} onClick={() => { s.useLocal(); onAction?.(); }}>
-        {s.isDevWallet ? "Dev wallet" : s.isDemoBurner ? "Demo burner" : "Burner"}
+      <button className={`btn btn-sm ${s.mode !== "wallet" ? "btn-teal" : "btn-outline"}`} title={s.isDevWallet ? "Imported dev wallet in this browser (default signer)" : "Prepared demo wallet (same pre-funded wallet for every visitor; devnet only)"} onClick={() => { s.useLocal(); onAction?.(); }}>
+        {s.isDevWallet ? "Dev wallet" : s.isDemoBurner ? "Demo wallet" : "Burner"}
       </button>
       {s.isDevnet && <button className="btn btn-outline btn-sm" disabled={funding} onClick={() => fund(true)}>{funding ? "Claiming…" : "+ Test USDC/SOL"}</button>}
       {!toast && faucetMsg && <span className="muted faucet-msg" style={{ fontSize: 11 }}>{faucetMsg}</span>}

@@ -32,7 +32,7 @@ export function FeaturedMarket({ rows, loading, error }: { rows: MarketRow[]; lo
             <div className="eyebrow">Start in 90 seconds</div>
             <div className="h2" style={{ marginTop: 8 }}>No wallet required to try.</div>
             <ul className="quick-steps">
-              <li><span className="step-num num">01</span><span>Burner session is ready — claim free devnet test funds.</span></li>
+              <li><span className="step-num num">01</span><span>Demo wallet is ready — pre-funded devnet test funds (auto-refills if low).</span></li>
               <li><span className="step-num num">02</span><span>Pick YES or NO — see exact pm-AMM quote &amp; 2% fee.</span></li>
               <li><span className="step-num num">03</span><span>Inspect public resolution evidence before trading.</span></li>
             </ul>

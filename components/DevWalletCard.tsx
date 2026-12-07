@@ -29,19 +29,19 @@ export function DevWalletCard() {
   function doClear() {
     clearDevWallet();
     s.refreshDevWallet();
-    setMsg("Dev wallet removed from this browser. Back to the persistent burner.");
+    setMsg("Dev wallet removed from this browser. Back to the demo wallet.");
     setErr(null);
   }
 
   return (
-    <div className="card" style={{ marginTop: 16 }}>
+    <div className="card">
       <div className="eyebrow">Default signer in this browser</div>
       <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
         Current: <span className="num">{s.pubkey ? shortAddr(s.pubkey.toBase58(), 6) : "preparing…"}</span> ·{" "}
-        {s.mode === "wallet" ? "connected wallet" : s.isDevWallet ? "imported dev wallet (pre-funded, reused every visit)" : "persistent burner (same wallet every visit; auto-funded once)"}.
+        {s.mode === "wallet" ? "connected wallet" : s.isDevWallet ? "imported dev wallet (pre-funded, reused every visit)" : s.isDemoBurner ? "injected demo wallet — one pre-funded devnet wallet prepared for every visitor, auto-refilled when low" : "persistent wallet in this browser (same wallet every visit; auto-funded once)"}.
       </p>
       <p className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-        To reuse your pre-funded dev wallet here instead of faucet-claiming a burner, paste its base58 secret key below. It stays in this browser&apos;s localStorage only — never sent anywhere, never in code. Only import devnet demo keys.
+        To sign with your own pre-funded dev wallet instead of the shared demo wallet, paste its base58 secret key below. It stays in this browser&apos;s localStorage only — never sent anywhere, never in code. Only import devnet demo keys.
       </p>
       <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
         <input className="input num" style={{ flex: "1 1 280px" }} type="password" autoComplete="off" spellCheck={false} value={input} onChange={(e) => setInput(e.target.value)} placeholder="Paste devnet base58 secret key (local only)" aria-label="Dev wallet secret key (local only)" />
