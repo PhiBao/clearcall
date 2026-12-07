@@ -2,7 +2,7 @@
 
 **Anyone can ask a verifiable future question; a pm-AMM prices it, anyone can fund it, anyone can check who was right.**
 
-Live app: **https://clearcall-app.vercel.app**
+Live app: **https://clearcall-app.fly.dev** (Fly, min-machine 0 / cold-start; Vercel mirror: https://clearcall-app.vercel.app)
 Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Solana · **devnet judge path (no real funds)**
 
 ## Try it in 60 seconds

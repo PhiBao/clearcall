@@ -58,7 +58,7 @@ export async function GET(req: Request) {
         cluster,
         rpc: (() => { try { return new URL(rpc).host; } catch { return "devnet"; } })(),
         clearcall: { ...clear, recentTxCount: recentTxs.length, recentTxs: recentTxs.slice(0, 10) },
-        global: { total: all.length, active, resolved, note: "raw whole-program devnet incl. public noise; NOT Clearcall traction" },
+        global: { total: all.length, active, resolved, note: "raw whole-program counts incl. public noise; NOT Clearcall traction" },
         note: cluster === "mainnet-beta" ? "MAINNET READ PROOF: same pm-AMM program, real USDC markets. Clearcall scope still builder-authority only (likely 0 seeded on mainnet). No fabricated users/volume/fees." : "Clearcall scope = builder-authority markets only. Depth = rescaled pm-AMM x+y for active markets. No fabricated users/volume/fees.",
         at: now,
       });
