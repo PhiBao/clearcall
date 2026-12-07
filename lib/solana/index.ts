@@ -40,7 +40,7 @@ export function clearBurner() { if (typeof window !== "undefined") window.localS
 
 // PREDICT devnet faucet: 1000 mUSDC (+ devnet SOL when low); 1/hr; no real funds. Not core trust.
 export async function claimFaucet(walletPubkey: string) {
-  const res = await fetch(FAUCET_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: walletPubkey }) });
+  const res = await fetch(FAUCET_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: walletPubkey, role: "player" }) });
   const body = await res.text();
   return { ok: res.ok, status: res.status, body: body.slice(0, 400), retryAfter: res.headers.get("retry-after") };
 }

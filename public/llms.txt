@@ -14,6 +14,7 @@ Clearcall is a consumer prediction-market app on Solana built on the open-source
 - Traction: GET /api/traction?cluster=devnet|mainnet-beta
 - CoinGecko read proxy (server key): GET /api/proxy/coingecko?ids=solana&vs_currencies=usd
 - AI draft (optional): POST /api/ai/draft {text, kind}
+- Demo drip (devnet only): POST /api/drip {address} -> 0.02 SOL + 10 mUSDC from Clearcall builder wallet (rate-capped; PREDICT faucet is fallback)
 
 ## Program constants
 

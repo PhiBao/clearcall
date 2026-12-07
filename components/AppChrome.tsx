@@ -55,34 +55,38 @@ function SessionBar({ onAction, toast = true }: { onAction?: () => void; toast?:
 
   const fund = useCallback(async (announce: boolean) => {
     if (!s.pubkey) return;
-    // Balance-aware: never spam the faucet (1 claim / wallet / hour -> 429).
+    const addr = s.pubkey.toBase58();
+    // Balance-aware: never spam either faucet (PREDICT faucet is capped; drip is capped too).
     if (sol !== null && usdc !== null && sol >= 0.02 && Number(usdc) >= 10) {
       if (announce) setFaucetMsg(`Already funded: ${sol.toFixed(2)} SOL · ${usdc} ${s.isDevnet ? "mUSDC" : "USDC"}. No claim needed.`);
       return;
     }
-    try {
-      const last = Number(window.localStorage.getItem(FAUCET_AT_KEY) ?? 0);
-      const waitMs = FAUCET_COOLDOWN_MS - (Date.now() - last);
-      if (last > 0 && waitMs > 0 && sol !== null && Number(usdc ?? "0") >= 1) {
-        if (announce) setFaucetMsg(`Faucet ready again in ~${Math.ceil(waitMs / 60000)}m (1/hour). Balance: ${sol.toFixed(2)} SOL · ${usdc ?? "—"} ${s.isDevnet ? "mUSDC" : "USDC"}.`);
-        return;
-      }
-    } catch { /* storage unavailable */ }
     setFunding(true);
     try {
+      // 1) Clearcall demo drip (builder wallet): 0.02 SOL + 10 mUSDC, devnet only.
+      try {
+        const res = await fetch("/api/drip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: addr }) });
+        const j = await res.json().catch(() => null);
+        if (res.ok && j?.ok) {
+          if (announce) setFaucetMsg("Demo funds sent (0.02 SOL + 10 mUSDC, devnet). Balances updating…");
+          loadBalances();
+          setTimeout(loadBalances, 3000);
+          return;
+        }
+      } catch { /* fall through to PREDICT faucet */ }
+      // 2) PREDICT faucet fallback (may be daily-capped).
       const r = await s.fundBurner();
       if (r.ok) {
         try { window.localStorage.setItem(FAUCET_AT_KEY, String(Date.now())); } catch { /* ignore */ }
-        if (announce) setFaucetMsg("Test funds claimed. Balances updating…");
-        setTimeout(loadBalances, 2500);
-      } else if (r.status === 429) {
-        try { window.localStorage.setItem(FAUCET_AT_KEY, String(Date.now())); } catch { /* ignore */ }
-        if (announce) setFaucetMsg("Faucet limit reached (1 claim/wallet/hour). Your wallet keeps its existing test balance — check the pill above.");
+        if (announce) setFaucetMsg("Test funds claimed from PREDICT faucet. Balances updating…");
+        setTimeout(loadBalances, 3000);
       } else if (announce) {
-        setFaucetMsg("Faucet unavailable right now. Nothing was claimed; try again shortly.");
+        setFaucetMsg(r.status === 429
+          ? `Faucet is rate-limited right now${sol !== null && sol < 0.02 ? " and this wallet has no SOL for fees yet" : ""}. Your wallet is saved — retry in a few minutes, or connect your own devnet wallet.`
+          : "Funding unavailable right now. Your wallet is saved; retry shortly or connect your own devnet wallet.");
       }
     } catch {
-      if (announce) setFaucetMsg("Faucet request failed (network). Try again shortly.");
+      if (announce) setFaucetMsg("Funding request failed (network). Try again shortly.");
     } finally { setFunding(false); }
   }, [s, sol, usdc, loadBalances]);
 
