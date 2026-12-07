@@ -44,6 +44,11 @@ export function AgentEvidence({ defaultMarket = "" }: { defaultMarket?: string }
       if (j?.memoTx) setMemoTx(j.memoTx);
       if (j?.resolveTx) {
         setResolveTx(j.resolveTx);
+        // Refresh proposal so the card reflects on-chain resolved state.
+        try {
+          const again = await (await fetch("/api/agent/resolve", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ market: market.trim(), action: "propose" }) })).json();
+          if (again?.bundle) { setBundle(again.bundle); setHash(again.evidenceHash ?? null); }
+        } catch { /* keep prior bundle */ }
         if (j.bundle?.proposedSide) {
           try { saveResolutionRecord({ market: (j.bundle.market as string) ?? market.trim(), side: j.bundle.proposedSide, evidence: `${j.bundle.rationale ?? ""}\nEvidence hash ${j.evidenceHash ?? ""}\nMemo ${j.memoTx ?? ""}`, tx: j.resolveTx, resolver: (j.bundle.agentPubkey as string) ?? "agent", at: Date.now() }); } catch { /* local only */ }
         }

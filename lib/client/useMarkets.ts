@@ -26,14 +26,18 @@ export function useMarkets() {
           if (!name) continue;
           const endTs = Number(a.endTs?.toString?.() ?? a.endTs ?? 0);
           const resolved = !!a.resolved;
-          if (resolved || endTs <= now) continue; // active only; resolved shown in proof/track
+          // Keep resolved rows (for the Resolved filter); ledger partitions active vs resolved at render.
           let price = 0.5;
           let liquidityUsdc = 0;
           try { const state = marketState(a as any, now); price = state.price; liquidityUsdc = (state.x + state.y) / 1e6; } catch { /* keep display neutral */ }
           out.push({ id: a.marketId?.toString?.() ?? a.marketId ?? "", pda: m.publicKey.toBase58(), name, price, secondsLeft: Math.max(0, endTs - now), resolved, winningSide: Number(a.winningSide?.toString?.() ?? 0), liquidityUsdc, endTs });
         }
-        // Default order: soonest expiring first (ascending remaining time), liquidity as tiebreak.
-        out.sort((x, y) => x.secondsLeft - y.secondsLeft || y.liquidityUsdc - x.liquidityUsdc);
+        // Default order: active soonest-first (ascending remaining), then resolved most-recent first.
+        out.sort((x, y) => {
+          if (x.resolved !== y.resolved) return x.resolved ? 1 : -1;
+          if (!x.resolved) return x.secondsLeft - y.secondsLeft || y.liquidityUsdc - x.liquidityUsdc;
+          return y.endTs - x.endTs;
+        });
         if (!cancelled) { setRows(out); setLoading(false); }
       } catch (e: any) { if (!cancelled) { setError(e?.message ?? String(e)); setLoading(false); } }
     })();

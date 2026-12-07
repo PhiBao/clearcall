@@ -45,7 +45,9 @@ a { color:inherit; }
 .mobile-nav-link { padding:10px 12px; border-radius:var(--r-btn); text-decoration:none; font-size:14px; font-weight:600; color:var(--muted); border:1px solid var(--line); }
 .mobile-nav-link.active { color:var(--ink); border-color:var(--accent-ink); background:var(--accent-tint); }
 .mobile-panel .session-bar { margin-top:14px; flex-wrap:wrap; }
+.faucet-msg { max-width:190px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .mobile-note { font-size:11px; color:var(--muted); margin-top:10px; }
+.mobile-panel .faucet-msg { max-width:none; white-space:normal; flex-basis:100%; }
 @media (max-width:860px) {
   .header-inner { gap:8px; padding:8px 12px; }
   .nav-tabs, .header-inner > .session-bar { display:none; }

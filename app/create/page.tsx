@@ -39,7 +39,12 @@ export default function Create() {
     try {
       const out = await makeClient(s.connection, s.anchorWallet).send.createMarket({ name: name.trim(), durationSecs: dur, initialPriceBps: bps, depositUsdc: dep });
       setRes(out);
-    } catch (e: any) { setErr((e?.message ?? String(e)).slice(0, 240)); } finally { setBusy(false); }
+    } catch (e: any) {
+      const m = e?.message ?? String(e);
+      if (/insufficient|0x1/i.test(m)) setErr("Insufficient mUSDC for seed liquidity. Claim free devnet funds in the header, then retry.");
+      else if (/6012|InvalidDuration/i.test(m)) setErr("Duration too short — minimum is 5 minutes (300s). Increase the duration.");
+      else setErr(m.slice(0, 220));
+    } finally { setBusy(false); }
   }
 
   return (
@@ -75,6 +80,11 @@ export default function Create() {
           <div style={{ marginBottom: 12 }}>
             <button className="btn btn-outline btn-sm" disabled={draftBusy} onClick={draftWithAi}>{draftBusy ? "Drafting…" : "Draft with AI (optional)"}</button>
             {draftMsg && <span className="muted" style={{ fontSize: 12, marginLeft: 8 }}>{draftMsg}</span>}
+          </div>
+          <div className="quote-box" aria-live="polite">
+            <div className="quote-row"><span className="q-label">Ends</span><span className="q-val num">{new Date(Date.now() + Math.max(300, Math.floor(parseFloat(durationHrs || "24") * 3600)) * 1000).toLocaleString()}</span></div>
+            <div className="quote-row"><span className="q-label">Seed liquidity</span><span className="q-val num">{liquidity || "0"} mUSDC</span></div>
+            <div className="quote-row"><span className="q-label">Starts at</span><span className="q-val num">{initialPrice || "50"}% YES</span></div>
           </div>
           <button className="btn btn-primary btn-lg" disabled={busy || !s.anchorWallet} onClick={create}>{busy ? "Creating on devnet…" : "Create market on pm-AMM"}</button>
           {err && <div className="notice error" role="alert">{err}</div>}

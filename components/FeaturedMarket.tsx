@@ -3,8 +3,9 @@ import Link from "next/link";
 import type { MarketRow } from "@/lib/client/useMarkets";
 import { shortAddr } from "@/lib/solana";
 
-export function FeaturedMarket({ rows, loading }: { rows: MarketRow[]; loading: boolean }) {
-  const top = rows[0];
+export function FeaturedMarket({ rows, loading, error }: { rows: MarketRow[]; loading: boolean; error?: string | null }) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const top = rows.find((r) => !r.resolved && r.endTs > nowSec);
   return (
     <div className="featured-panel">
       <div className="featured-grid">
@@ -12,7 +13,7 @@ export function FeaturedMarket({ rows, loading }: { rows: MarketRow[]; loading: 
           <div>
             <div className="eyebrow">Featured market · live on-chain</div>
             <div className="h2" style={{ marginTop: 8, color: "#fff", maxWidth: 420 }}>
-              {loading ? "Reading pm-AMM markets…" : top ? top.name : "No active markets yet"}
+              {loading ? "Reading pm-AMM markets…" : error ? "Couldn't read markets" : top ? top.name : "No active markets yet"}
             </div>
             <div className="muted" style={{ marginTop: 6, fontSize: 13 }}>
               {loading ? "Reading on-chain state…" : top ? `${shortAddr(top.pda)} · ends ${new Date(top.endTs * 1000).toLocaleString()}` : "Create the first verifiable question."}

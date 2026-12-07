@@ -16,7 +16,7 @@ export default function Home() {
         </div>
         <Link className="btn btn-primary" href="/create">Create a market ↗</Link>
       </div>
-      <FeaturedMarket rows={rows} loading={loading} />
+      <FeaturedMarket rows={rows} loading={loading} error={error} />
       <MarketLedger rows={rows} loading={loading} error={error} />
     </section>
   );

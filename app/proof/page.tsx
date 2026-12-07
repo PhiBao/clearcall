@@ -80,13 +80,14 @@ export default function Proof() {
               {" "}Global {cluster === "mainnet-beta" ? "mainnet" : "devnet"} (shown only for context): <span className="num">{data?.global?.total ?? "—"}</span> markets, <span className="num">{data?.global?.active ?? "—"}</span> active, <span className="num">{data?.global?.resolved ?? "—"}</span> resolved.
             </p>
             <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
-              {c.markets.map((m) => (
+              {c.markets.filter((m) => m.name.startsWith("Clearcall")).map((m) => (
                 <div key={m.pda} style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap", borderTop: "1px solid var(--line)", paddingTop: 10 }}>
                   <Link href={`/market/${m.id || m.pda}`} className="font-semibold" style={{ textDecoration: "none" }}>{m.name || m.pda}</Link>
                   <span className="muted num" style={{ fontSize: 12 }}>{m.resolved ? `resolved ${m.winningSide === 1 ? "YES" : m.winningSide === 2 ? "NO" : "?"}` : "active"} · depth {m.depthUsdc.toFixed(2)} · <a href={accountUrl(m.pda)} target="_blank" rel="noreferrer">account ↗</a></span>
                 </div>
               ))}
-              {c.markets.length === 0 && <p className="muted text-sm">No builder markets found yet on this RPC. Seeding runs from the builder wallet; check again after seeding.</p>}
+              {c.markets.filter((m) => m.name.startsWith("Clearcall")).length === 0 && <p className="muted text-sm">No named Clearcall markets found on this cluster yet.</p>}
+              <p className="muted" style={{ fontSize: 11 }}>Showing Clearcall-seeded names; header counts include earlier builder test markets (spike/vault tests) for honesty.</p>
             </div>
             {c.recentTxs.length > 0 && (
               <div style={{ marginTop: 14 }}>

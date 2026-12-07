@@ -69,6 +69,7 @@ export default function CrowdFund() {
               <div className="field"><label htmlFor="mh"><span>Duration</span><span className="field-hint">hours</span></label><input id="mh" className="input num" value={marketHrs} onChange={(e) => setMarketHrs(e.target.value)} /></div>
               <div className="field"><label htmlFor="min"><span>Min total</span><span className="field-hint">mUSDC</span></label><input id="min" className="input num" value={minTotal} onChange={(e) => setMinTotal(e.target.value)} /></div>
             </div>
+            <p className="muted" style={{ fontSize: 12, marginBottom: 10 }}>Commit {commitHrs || "—"}h · market runs {marketHrs || "—"}h · launches at ≥ {minTotal || "—"} mUSDC committed, otherwise refunds.</p>
             <button className="btn btn-primary btn-lg" disabled={busy || !s.anchorWallet} onClick={createVault}>{busy ? "Creating…" : "Create vault"}</button>
           </div>
 

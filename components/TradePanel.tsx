@@ -1,8 +1,9 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PublicKey } from "@solana/web3.js";
 import { useSigner } from "@/lib/solana/useSigner";
-import { makeClient, quote, toMicro, explorerUrl, marketState, type SwapDirection, PM_AMM_RISKS } from "@/lib/pmamm";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
+import { makeClient, quote, toMicro, explorerUrl, marketState, DEVNET_USDC_MINT, MAINNET_USDC_MINT, type SwapDirection, PM_AMM_RISKS } from "@/lib/pmamm";
 import { quoteView } from "@/lib/pmamm/quoteView";
 
 type Side = "YES" | "NO";
@@ -16,6 +17,21 @@ export function TradePanel({ market, marketState: acct }: { market: PublicKey; m
   const [busy, setBusy] = useState(false);
   const [tx, setTx] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [bal, setBal] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!s.pubkey) { setBal(null); return; }
+      try {
+        const mint = s.isDevnet ? DEVNET_USDC_MINT : MAINNET_USDC_MINT;
+        const ata = getAssociatedTokenAddressSync(mint, s.pubkey);
+        const b = await s.connection.getTokenAccountBalance(ata);
+        if (!cancelled) setBal(b.value.uiAmountString ?? "0");
+      } catch { if (!cancelled) setBal("0"); }
+    })();
+    return () => { cancelled = true; };
+  }, [s.pubkey, s.connection, s.isDevnet, tx]);
 
   const direction: SwapDirection = kind === "buy" ? (side === "YES" ? "usdcToYes" : "usdcToNo") : (side === "YES" ? "yesToUsdc" : "noToUsdc");
   const isBuy = kind === "buy";
@@ -60,7 +76,7 @@ export function TradePanel({ market, marketState: acct }: { market: PublicKey; m
     <div className="card" aria-label="Trade ticket">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
         <span className="h3">Trade ticket</span>
-        <span className="muted num" style={{ fontSize: 12 }}>mUSDC balance · devnet</span>
+        <span className="muted num" style={{ fontSize: 12 }}>{s.isDevnet ? "mUSDC" : "USDC"} balance: <strong style={{ color: "var(--ink)" }}>{bal ?? "—"}</strong></span>
       </div>
 
       <div className="side-toggle">

@@ -23,12 +23,25 @@ function Inner() {
   const [priceInfo, setPriceInfo] = useState<string | null>(null);
   const [priceBusy, setPriceBusy] = useState(false);
   useEffect(() => { setRecords(listResolutionRecords()); }, []);
+  // Persist evidence draft per market so a refresh does not lose work.
+  useEffect(() => {
+    try {
+      const key = `clearcall.evidenceDraft:${market.trim() || "new"}`;
+      const saved = window.localStorage.getItem(key);
+      if (saved && saved !== evidence) setEvidence(saved);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    } catch { /* storage unavailable */ }
+  }, [market]);
+  useEffect(() => {
+    try { window.localStorage.setItem(`clearcall.evidenceDraft:${market.trim() || "new"}`, evidence); } catch { /* ignore */ }
+  }, [evidence, market]);
   const s = useSigner();
 
   async function resolve() {
     setErr(null); setTx(null);
     if (!s.anchorWallet) { setErr("Use the burner or connect the market-authority wallet in the header."); return; }
     if (!market.trim()) { setErr("Market PDA required."); return; }
+    try { new PublicKey(market.trim()); } catch { setErr("That is not a valid Solana address. Paste the full market PDA from the market page."); return; }
     setBusy(true);
     try {
       const sig = await makeClient(s.connection, s.anchorWallet).send.resolveMarket(new PublicKey(market.trim()), side);

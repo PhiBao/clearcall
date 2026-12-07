@@ -44,9 +44,9 @@ export async function GET(req: Request) {
 
       // Recent real signatures touching seeded (Clearcall) market PDAs. Capped, honest.
       const recentTxs: Array<{ sig: string; market: string; slot: number; time: number | null; err: boolean }> = [];
-      for (const row of clear.markets.slice(0, 12)) {
+      for (const row of clear.markets.filter((m) => m.name.startsWith("Clearcall")).slice(0, 6)) {
         try {
-          const sigs = await conn.getSignaturesForAddress(new PublicKey(row.pda), { limit: 25 });
+          const sigs = await conn.getSignaturesForAddress(new PublicKey(row.pda), { limit: 10 });
           for (const s of sigs) recentTxs.push({ sig: s.signature, market: row.pda, slot: s.slot, time: s.blockTime ?? null, err: !!s.err });
         } catch { /* per-market RPC miss does not invalidate counts */ }
       }

@@ -105,7 +105,7 @@ Prefer the REST agent endpoint if your client lacks MCP; both share the same bou
 
 ## Listing order
 
-All market lists default to ascending remaining time (soonest expiring first; liquidity is only a tiebreak). Resolved/expired markets are excluded from the active list and shown on Proof/Track record.
+All market lists default to ascending remaining time (soonest expiring first; liquidity is only a tiebreak). Active markets come first; expired-but-unresolved markets are labeled expired awaiting resolution; resolved markets follow (most recent first) under the Resolved filter and on Proof.
 
 ## Safety rules for agents (non-negotiable)
 

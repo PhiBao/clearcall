@@ -54,7 +54,7 @@ function SessionBar({ onAction }: { onAction?: () => void }) {
       </button>
       <button className={`btn btn-sm ${s.mode === "burner" ? "btn-teal" : "btn-outline"}`} onClick={() => { s.useBurner(); onAction?.(); }}>Burner</button>
       {s.isDevnet && <button className="btn btn-outline btn-sm" onClick={fund}>+ Test USDC/SOL</button>}
-      {faucetMsg && <span className="muted" style={{ fontSize: 11 }}>{faucetMsg}</span>}
+      {faucetMsg && <span className="muted faucet-msg" style={{ fontSize: 11 }}>{faucetMsg}</span>}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { readOnlyClient, marketState, accountUrl, PM_AMM_RISKS, type MarketAccou
 import { TradePanel } from "@/components/TradePanel";
 import { ClaimsPanel } from "@/components/ClaimsPanel";
 import { winningSideLabel } from "@/lib/resolution";
+import { remainingLabel } from "@/lib/format";
 import { findResolutionRecord, type SavedResolution } from "@/lib/resolution/store";
 
 function CurveCard({ price }: { price: number }) {
@@ -47,6 +48,19 @@ export default function MarketPage({ params }: { params: Promise<{ id: string }>
     return () => { cancelled = true; };
   }, [id]);
 
+  // Keep state fresh so expiry/resolution flips without reload.
+  useEffect(() => {
+    const timerId = window.setInterval(async () => {
+      try {
+        const client = readOnlyClient(connection());
+        const p = /^(\d+)$/.test(id) ? client.marketPda(Number(id)) : new PublicKey(id);
+        const m = await client.fetchMarket(p);
+        setAcct(m); setPda(p);
+      } catch { /* keep last good state; next tick retries */ }
+    }, 30000);
+    return () => window.clearInterval(timerId);
+  }, [id]);
+
   const name = acct ? Buffer.from((acct as any).name ?? []).toString().replace(/\0.*$/, "") : "";
   const ms = acct ? (() => { try { return marketState(acct as any); } catch { return null; } })() : null;
   const winningSide = Number((acct as any)?.winningSide?.toString?.() ?? (acct as any)?.winningSide ?? 0);
@@ -62,8 +76,8 @@ export default function MarketPage({ params }: { params: Promise<{ id: string }>
           <div className="eyebrow">PREDICT pm-AMM · Solana devnet</div>
           <h1 className="h1">{name}</h1>
           <div style={{ marginTop: 12, display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <span className={`status-tag ${resolved ? "resolved" : "live"}`}>{resolved ? `Resolved ${winningSideLabel(winningSide as any)}` : "Live"}</span>
-            <span className="muted num">{ms.expired ? "expired" : `${Math.floor(ms.secondsLeft / 3600)}h ${Math.floor((ms.secondsLeft % 3600) / 60)}m left`}</span>
+            <span className={`status-tag ${resolved ? "resolved" : ms.expired ? "disputed" : "live"}`}>{resolved ? `Resolved ${winningSideLabel(winningSide as any)}` : ms.expired ? "Expired · awaiting resolution" : "Live"}</span>
+            <span className="muted num">{resolved ? "settled" : remainingLabel(Number((acct as any).endTs?.toNumber?.() ?? (acct as any).endTs ?? 0))}</span>
             <a className="muted num" href={accountUrl(pda.toBase58())} target="_blank" rel="noreferrer">account ↗</a>
           </div>
 
