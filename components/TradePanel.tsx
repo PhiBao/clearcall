@@ -18,6 +18,24 @@ export function TradePanel({ market, marketState: acct }: { market: PublicKey; m
   const [tx, setTx] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [bal, setBal] = useState<string | null>(null);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const [demoTx, setDemoTx] = useState<string | null>(null);
+  const [demoErr, setDemoErr] = useState<string | null>(null);
+
+  async function demoTrade() {
+    setDemoErr(null); setDemoTx(null);
+    const amt = parseFloat(amount || "0");
+    if (!amt || amt <= 0) { setDemoErr("Enter an amount first (max 10 mUSDC with demo wallet)."); return; }
+    if (amt > 10) { setDemoErr("Demo wallet cap is 10 mUSDC per trade. Use your burner for larger amounts."); return; }
+    setDemoBusy(true);
+    try {
+      const res = await fetch("/api/demo-trade", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ market: market.toBase58(), side: side.toLowerCase(), amount: amt }) });
+      const j = await res.json().catch(() => null);
+      if (!res.ok || !j?.ok) { setDemoErr(j?.error ?? `Demo trade failed (HTTP ${res.status}).`); return; }
+      setDemoTx(j.sig);
+    } catch { setDemoErr("Demo trade request failed (network)."); }
+    finally { setDemoBusy(false); }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -125,6 +143,16 @@ export function TradePanel({ market, marketState: acct }: { market: PublicKey; m
         {busy ? "Submitting…" : `Confirm devnet ${isBuy ? "buy" : "sell"} · ${side}`}
       </button>
       {!canTrade && <div className="notice info" style={{ marginTop: 8 }}>Market resolved or expired — no swaps. Claim winnings instead.</div>}
+      {canTrade && (
+        <div style={{ marginTop: 12, borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+          <button className="btn btn-outline btn-lg" disabled={demoBusy} onClick={demoTrade}>
+            {demoBusy ? "Demo wallet trading…" : `Buy ${side} with shared demo wallet (no setup)`}
+          </button>
+          <p className="muted" style={{ fontSize: 11, marginTop: 6 }}>Shared devnet demo wallet (pre-funded, server-signed, max 10 mUSDC/trade). Position belongs to the shared wallet — use Burner/Connect above for your own position.</p>
+          {demoErr && <div className="notice error" role="alert">{demoErr}</div>}
+          {demoTx && <div className="notice success">Demo trade filled. <a href={explorerUrl(demoTx)} target="_blank" rel="noreferrer">View tx ↗</a> <span className="num">{demoTx.slice(0, 8)}…</span></div>}
+        </div>
+      )}
       {err && <div className="notice error" role="alert">{err}</div>}
       {tx && <div className="notice success">Order filled on PREDICT pm-AMM. <a href={explorerUrl(tx)} target="_blank" rel="noreferrer">View tx ↗</a> <span className="num">{tx.slice(0, 8)}…</span></div>}
       <details style={{ marginTop: 12 }}><summary className="muted" style={{ fontSize: 12, cursor: "pointer" }}>Honest pm-AMM limits</summary><ul className="muted" style={{ fontSize: 11, paddingLeft: 16 }}>{PM_AMM_RISKS.map((r, i) => <li key={i}>{r}</li>)}</ul></details>
