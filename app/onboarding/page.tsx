@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DevWalletCard } from "@/components/DevWalletCard";
 
 export default function Onboarding() {
   return (
@@ -25,6 +26,7 @@ export default function Onboarding() {
           <p className="muted" style={{ marginTop: 8 }}>A pm-AMM prices the question, anyone can fund the liquidity, and anyone can check who was right. On Solana, cheap and fast. pm-AMM has no oracle and is not audited — we say so, and add transparent resolution.</p>
         </div>
       </div></div>
+          <DevWalletCard />
     </section>
   );
 }

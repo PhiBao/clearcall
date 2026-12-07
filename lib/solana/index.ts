@@ -42,8 +42,48 @@ export function clearBurner() { if (typeof window !== "undefined") window.localS
 export async function claimFaucet(walletPubkey: string) {
   const res = await fetch(FAUCET_URL, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: walletPubkey }) });
   const body = await res.text();
-  return { ok: res.ok, status: res.status, body: body.slice(0, 400) };
+  return { ok: res.ok, status: res.status, body: body.slice(0, 400), retryAfter: res.headers.get("retry-after") };
 }
+
+
+// ---- imported dev wallet (local-only; NEVER bundled, never sent to any server) ----
+// The same keypair also controls mainnet funds, so it must never ship in client
+// code. The owner imports it once in their own browser; it persists in
+// localStorage and becomes the default signer for that browser only.
+const DEV_WALLET_STORAGE_KEY = "clearcall.devwallet.v1";
+const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+export function decodeBase58Keypair(input: string): Keypair {
+  const cleaned = input.trim().replace(/^"|"$/g, "").replace(/^'|'$/g, "");
+  const bytes: number[] = [0];
+  for (const ch of cleaned) {
+    const v = B58.indexOf(ch);
+    if (v < 0) throw new Error("not valid base58");
+    let carry = v;
+    for (let i = 0; i < bytes.length; i++) { carry += bytes[i] * 58; bytes[i] = carry & 0xff; carry >>= 8; }
+    while (carry) { bytes.push(carry & 0xff); carry >>= 8; }
+  }
+  let leading = 0;
+  for (const ch of cleaned) { if (ch === "1") leading++; else break; }
+  const out = new Uint8Array(leading + bytes.length);
+  for (let i = 0; i < bytes.length; i++) out[leading + i] = bytes[bytes.length - 1 - i];
+  if (out.length !== 64) throw new Error(`expected 64-byte secret key, got ${out.length} bytes`);
+  return Keypair.fromSecretKey(out);
+}
+export function storedDevKeypair(): Keypair | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(DEV_WALLET_STORAGE_KEY);
+    if (!raw) return null;
+    return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw)));
+  } catch { return null; }
+}
+export function importDevWallet(input: string): Keypair {
+  const kp = decodeBase58Keypair(input);
+  if (typeof window !== "undefined") window.localStorage.setItem(DEV_WALLET_STORAGE_KEY, JSON.stringify(Array.from(kp.secretKey)));
+  return kp;
+}
+export function clearDevWallet() { if (typeof window !== "undefined") window.localStorage.removeItem(DEV_WALLET_STORAGE_KEY); }
+export function hasDevWallet(): boolean { return storedDevKeypair() !== null; }
 
 export function shortAddr(a: string, n = 4) { return a.length <= n * 2 + 3 ? a : `${a.slice(0, n)}…${a.slice(-n)}`; }
 export async function solBalance(conn: Connection, pubkey: PublicKey) { return (await conn.getBalance(pubkey)) / 1e9; }

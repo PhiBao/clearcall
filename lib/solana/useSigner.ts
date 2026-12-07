@@ -4,36 +4,39 @@ import { useConnection, useWallet } from "@solana/wallet-adapter-react";
 import { Keypair, PublicKey, type Transaction, type VersionedTransaction } from "@solana/web3.js";
 import { Wallet } from "@anchor-lang/core";
 import type { AnchorWallet } from "@/lib/pmamm";
-import { burnerKeypair, claimFaucet, clearBurner, isDevnet } from "@/lib/solana";
+import { burnerKeypair, claimFaucet, storedDevKeypair, isDevnet } from "@/lib/solana";
 
-export type SignerMode = "wallet" | "burner";
+export type SignerMode = "wallet" | "burner" | "dev";
 
 /**
- * Two explicit signing modes. Burner is the default and NEVER calls wallet-adapter's
- * connect/sign, so WalletNotSelectedError cannot occur on the no-wallet path.
- * A "wallet" mode only produces a signer after the adapter is selected AND connected;
- * selection/connection is handled by <WalletMultiButton />, never by connect() here.
+ * Effective signer, inpriority order:
+ * 1. Connected wallet-adapter wallet (only when actually connected — opening
+ *    the modal or cancelling never breaks the session or shows "no session").
+ * 2. Imported dev wallet stored locally in this browser (if any).
+ * 3. Persistent burner (generated once per browser, reused forever).
+ * Burner/dev paths NEVER touch the wallet adapter, so WalletNotSelectedError
+ * cannot occur on the no-wallet path.
  */
 export function useSigner() {
   const { connection } = useConnection();
   const wallet = useWallet();
-  const [mode, setMode] = useState<SignerMode>("burner");
   const [burner, setBurner] = useState<Keypair | null>(null);
+  const [devWallet, setDevWallet] = useState<Keypair | null>(null);
+  const [walletWanted, setWalletWanted] = useState(false);
 
-  // Create the browser-local burner once on mount; pure client-side test key, devnet only.
-  useEffect(() => { setBurner((b) => b ?? burnerKeypair()); }, []);
-
-  const ensureBurner = useCallback(() => {
+  useEffect(() => {
     setBurner((b) => b ?? burnerKeypair());
+    setDevWallet(storedDevKeypair());
   }, []);
 
+  const walletConnected = Boolean(wallet.connected && wallet.publicKey && wallet.signTransaction);
+  const localSigner: Keypair | null = devWallet ?? burner;
+  const isDevWallet = Boolean(devWallet && !walletConnected);
+
   const anchorWallet: AnchorWallet | null = useMemo(() => {
-    if (mode === "wallet") {
-      // Only after a wallet is actually selected + connected; never call adapter methods otherwise.
-      if (!wallet.connected || !wallet.publicKey || !wallet.signTransaction) return null;
-      const pubkey = wallet.publicKey;
+    if (walletConnected) {
       return {
-        publicKey: pubkey,
+        publicKey: wallet.publicKey!,
         signTransaction: async <T extends Transaction | VersionedTransaction>(tx: T): Promise<T> => {
           return (await wallet.signTransaction!(tx)) as T;
         },
@@ -45,30 +48,29 @@ export function useSigner() {
         },
       };
     }
-    return burner ? new Wallet(burner) : null;
-  }, [mode, wallet, burner]);
+    return localSigner ? new Wallet(localSigner) : null;
+  }, [walletConnected, wallet, localSigner]);
 
-  const pubkey: PublicKey | null = useMemo(
-    () => (mode === "wallet" ? wallet.publicKey ?? null : burner?.publicKey ?? null),
-    [mode, wallet.publicKey, burner],
-  );
+  const pubkey: PublicKey | null = walletConnected ? wallet.publicKey ?? null : localSigner?.publicKey ?? null;
+  const mode: SignerMode = walletConnected ? "wallet" : isDevWallet ? "dev" : "burner";
 
-  // Does NOT call wallet.connect(). The WalletMultiButton owns wallet selection/connection.
-  const chooseWallet = useCallback(() => setMode("wallet"), []);
-  const useBurner = useCallback(() => { ensureBurner(); setMode("burner"); }, [ensureBurner]);
+  const refreshDevWallet = useCallback(() => setDevWallet(storedDevKeypair()), []);
+  const chooseWallet = useCallback(() => setWalletWanted(true), []);
+  const useLocal = useCallback(() => {
+    setWalletWanted(false);
+    setBurner((b) => b ?? burnerKeypair());
+    setDevWallet(storedDevKeypair());
+  }, []);
   const fundBurner = useCallback(async () => {
-    const kp = burner ?? burnerKeypair();
-    setBurner(kp);
+    const kp = devWallet ?? burner ?? burnerKeypair();
     return claimFaucet(kp.publicKey.toBase58());
-  }, [burner]);
-  const resetBurner = useCallback(() => { clearBurner(); setBurner(null); }, []);
+  }, [burner, devWallet]);
 
   return {
-    connection, mode, setMode, anchorWallet, pubkey, wallet,
-    connected: mode === "wallet" ? !!wallet.connected && !!wallet.publicKey : !!burner,
-    isDevnet: isDevnet(),
-    chooseWallet, useBurner, fundBurner, resetBurner, ensureBurner,
-    // backwards-compatible alias used by older components; no wallet.connect call
+    connection, mode, walletWanted, anchorWallet, pubkey, wallet,
+    connected: Boolean(anchorWallet),
+    isDevnet: isDevnet(), isDevWallet,
+    chooseWallet, useBurner: useLocal, useLocal, fundBurner, refreshDevWallet,
     connectWallet: chooseWallet,
   };
 }

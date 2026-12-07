@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { useSigner } from "@/lib/solana/useSigner";
 import { shortAddr } from "@/lib/solana";
+import { DEVNET_USDC_MINT, MAINNET_USDC_MINT } from "@/lib/pmamm";
 
 const TABS = [
   { href: "/", label: "Markets" },
@@ -16,6 +18,9 @@ const TABS = [
   { href: "/track-record", label: "Track record" },
 ];
 
+const FAUCET_AT_KEY = "clearcall.faucetAt.v1";
+const FAUCET_COOLDOWN_MS = 55 * 60 * 1000;
+
 function Mark() {
   return (<svg width="30" height="30" viewBox="0 0 34 34" fill="none" aria-hidden="true">
     <circle cx="17" cy="17" r="15.5" stroke="#666666" strokeWidth="1.5"/>
@@ -23,38 +28,99 @@ function Mark() {
   </svg>);
 }
 
-function SessionBar({ onAction }: { onAction?: () => void }) {
+function SessionBar({ onAction, toast = true }: { onAction?: () => void; toast?: boolean }) {
   const s = useSigner();
   const { setVisible } = useWalletModal();
   const [sol, setSol] = useState<number | null>(null);
+  const [usdc, setUsdc] = useState<string | null>(null);
   const [faucetMsg, setFaucetMsg] = useState<string | null>(null);
+  const [funding, setFunding] = useState(false);
+  const autoTried = useRef<string | null>(null);
+
+  const loadBalances = useCallback(async () => {
+    if (!s.pubkey) return;
+    try {
+      const lamports = await s.connection.getBalance(s.pubkey);
+      setSol(lamports / 1e9);
+      try {
+        const mint = s.isDevnet ? DEVNET_USDC_MINT : MAINNET_USDC_MINT;
+        const ata = getAssociatedTokenAddressSync(mint, s.pubkey);
+        const b = await s.connection.getTokenAccountBalance(ata);
+        setUsdc(b.value.uiAmountString ?? "0");
+      } catch { setUsdc("0"); }
+    } catch { /* balances advisory in header */ }
+  }, [s.pubkey, s.connection, s.isDevnet]);
+
+  useEffect(() => { loadBalances(); }, [loadBalances, s.mode]);
+
+  const fund = useCallback(async (announce: boolean) => {
+    if (!s.pubkey) return;
+    // Balance-aware: never spam the faucet (1 claim / wallet / hour -> 429).
+    if (sol !== null && usdc !== null && sol >= 0.02 && Number(usdc) >= 10) {
+      if (announce) setFaucetMsg(`Already funded: ${sol.toFixed(2)} SOL · ${usdc} ${s.isDevnet ? "mUSDC" : "USDC"}. No claim needed.`);
+      return;
+    }
+    try {
+      const last = Number(window.localStorage.getItem(FAUCET_AT_KEY) ?? 0);
+      const waitMs = FAUCET_COOLDOWN_MS - (Date.now() - last);
+      if (last > 0 && waitMs > 0 && sol !== null && Number(usdc ?? "0") >= 1) {
+        if (announce) setFaucetMsg(`Faucet ready again in ~${Math.ceil(waitMs / 60000)}m (1/hour). Balance: ${sol.toFixed(2)} SOL · ${usdc ?? "—"} ${s.isDevnet ? "mUSDC" : "USDC"}.`);
+        return;
+      }
+    } catch { /* storage unavailable */ }
+    setFunding(true);
+    try {
+      const r = await s.fundBurner();
+      if (r.ok) {
+        try { window.localStorage.setItem(FAUCET_AT_KEY, String(Date.now())); } catch { /* ignore */ }
+        if (announce) setFaucetMsg("Test funds claimed. Balances updating…");
+        setTimeout(loadBalances, 2500);
+      } else if (r.status === 429) {
+        try { window.localStorage.setItem(FAUCET_AT_KEY, String(Date.now())); } catch { /* ignore */ }
+        if (announce) setFaucetMsg("Faucet limit reached (1 claim/wallet/hour). Your wallet keeps its existing test balance — check the pill above.");
+      } else if (announce) {
+        setFaucetMsg("Faucet unavailable right now. Nothing was claimed; try again shortly.");
+      }
+    } catch {
+      if (announce) setFaucetMsg("Faucet request failed (network). Try again shortly.");
+    } finally { setFunding(false); }
+  }, [s, sol, usdc, loadBalances]);
+
+  // Auto-fund a brand-new or empty local signer once (balance-checked, cooldown-guarded).
+  useEffect(() => {
+    if (!s.pubkey || s.mode === "wallet") return;
+    const key = s.pubkey.toBase58();
+    if (autoTried.current === key) return;
+    if (sol === null) return;
+    autoTried.current = key;
+    if (sol < 0.02 || Number(usdc ?? "0") < 10) fund(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.pubkey, sol]);
 
   useEffect(() => {
-    let cancelled = false;
-    if (!s.pubkey) return;
-    s.connection.getBalance(s.pubkey).then((lamports) => { if (!cancelled) setSol(lamports / 1e9); }).catch(() => { if (!cancelled) setSol(null); });
-    return () => { cancelled = true; };
-  }, [s.pubkey, s.connection, s.mode]);
+    if (!faucetMsg) return;
+    const id = window.setTimeout(() => setFaucetMsg(null), 8000);
+    return () => window.clearTimeout(id);
+  }, [faucetMsg]);
 
-  async function fund() {
-    setFaucetMsg(null);
-    const r = await s.fundBurner();
-    setFaucetMsg(r.ok ? "Test funds claimed. Refresh shortly." : r.status === 429 ? "Faucet limit: 1 per wallet per hour." : "Faucet unavailable; nothing fake. Try later.");
-  }
+  const modeLabel = s.mode === "wallet" ? "wallet" : s.isDevWallet ? "dev wallet (local)" : "burner · test-only";
 
   return (
     <div className="session-bar">
-      <div className="burner-pill" title={s.mode === "burner" ? "Instant test-only burner session — no wallet required" : "Connected wallet"}>
+      <div className="burner-pill" title={`${modeLabel} · ${s.pubkey?.toBase58() ?? "preparing"}`}>
         <span className="burner-dot" />
-        <span className="num">{s.pubkey ? shortAddr(s.pubkey.toBase58(), 4) : "no session"}</span>
-        <span className="num muted">{sol === null ? "—" : `${sol.toFixed(2)} SOL`}</span>
+        <span className="num">{s.pubkey ? shortAddr(s.pubkey.toBase58(), 4) : "preparing…"}</span>
+        <span className="num muted">{sol === null ? "— SOL" : `${sol.toFixed(2)} SOL`}</span>
       </div>
-      <button className="btn btn-outline btn-sm session-connect" style={{ minWidth: 112, height: 32 }} onClick={() => { s.chooseWallet(); setVisible(true); onAction?.(); }}>
+      <button className="btn btn-outline btn-sm session-connect" style={{ minWidth: 112, height: 32 }} onClick={() => { setVisible(true); onAction?.(); }}>
         {s.wallet.connected && s.wallet.publicKey ? shortAddr(s.wallet.publicKey.toBase58(), 4) : "Connect wallet"}
       </button>
-      <button className={`btn btn-sm ${s.mode === "burner" ? "btn-teal" : "btn-outline"}`} onClick={() => { s.useBurner(); onAction?.(); }}>Burner</button>
-      {s.isDevnet && <button className="btn btn-outline btn-sm" onClick={fund}>+ Test USDC/SOL</button>}
-      {faucetMsg && <span className="muted faucet-msg" style={{ fontSize: 11 }}>{faucetMsg}</span>}
+      <button className={`btn btn-sm ${s.mode !== "wallet" ? "btn-teal" : "btn-outline"}`} title={s.isDevWallet ? "Imported dev wallet in this browser (default signer)" : "Persistent test burner in this browser"} onClick={() => { s.useLocal(); onAction?.(); }}>
+        {s.isDevWallet ? "Dev wallet" : "Burner"}
+      </button>
+      {s.isDevnet && <button className="btn btn-outline btn-sm" disabled={funding} onClick={() => fund(true)}>{funding ? "Claiming…" : "+ Test USDC/SOL"}</button>}
+      {!toast && faucetMsg && <span className="muted faucet-msg" style={{ fontSize: 11 }}>{faucetMsg}</span>}
+      {toast && faucetMsg && <div className="faucet-toast" role="status">{faucetMsg}</div>}
     </div>
   );
 }
@@ -62,9 +128,9 @@ function SessionBar({ onAction }: { onAction?: () => void }) {
 function MiniSession() {
   const s = useSigner();
   return (
-    <div className="mini-session" aria-label="Current session">
+    <div className="mini-session" aria-label={`Current session: ${s.mode}`} title={`${s.mode} · ${s.pubkey?.toBase58() ?? ""}`}>
       <span className="burner-dot" />
-      <span className="num">{s.pubkey ? shortAddr(s.pubkey.toBase58(), 4) : "—"}</span>
+      <span className="num">{s.pubkey ? shortAddr(s.pubkey.toBase58(), 4) : "…"}</span>
     </div>
   );
 }
@@ -111,7 +177,7 @@ export function AppChrome() {
               <Link key={`${t.label}-${i}`} href={t.href} className={`mobile-nav-link ${active(t) ? "active" : ""}`} onClick={() => setMenuOpen(false)}>{t.label}</Link>
             ))}
           </nav>
-          <SessionBar onAction={() => setMenuOpen(false)} />
+          <SessionBar toast={false} onAction={() => setMenuOpen(false)} />
           <p className="mobile-note">Devnet · test funds only · no real funds.</p>
         </div>
       )}

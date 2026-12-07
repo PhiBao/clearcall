@@ -5,6 +5,7 @@ import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { useSigner } from "@/lib/solana/useSigner";
 import { DEVNET_USDC_MINT, MAINNET_USDC_MINT, explorerUrl } from "@/lib/pmamm";
 import { shortAddr } from "@/lib/solana";
+import { DevWalletCard } from "@/components/DevWalletCard";
 
 interface SigRow { sig: string; slot: number; time: number | null; err: boolean }
 
@@ -58,6 +59,7 @@ export default function TrackRecord() {
         <div className="stat-cell"><div className="stat-label">Recent signatures</div><div className="stat-value num">{sigs.length}</div></div>
       </div>
 
+      <DevWalletCard />
       {err && <div className="notice error">Could not read activity: {err.slice(0, 160)}. Nothing is fabricated as a substitute.</div>}
       {loading && <div className="card"><div className="skeleton-line" /><div className="skeleton-line" /></div>}
       {!loading && !err && sigs.length === 0 && (

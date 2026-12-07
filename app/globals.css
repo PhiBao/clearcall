@@ -159,6 +159,7 @@ a { color:inherit; }
 .notice.error { color:var(--no); border-color:var(--no-border); background:var(--no-bg); }
 .notice.success { color:var(--yes); border-color:var(--yes-border); background:var(--yes-bg); }
 .notice.info { color:var(--accent-deep); border-color:transparent; background:var(--accent-tint); }
+.faucet-toast { position:fixed; right:16px; bottom:16px; z-index:80; max-width:min(360px, calc(100vw - 32px)); background:var(--ink); color:#fff; border-radius:10px; padding:12px 14px; font-size:13px; box-shadow:0 8px 24px rgba(0,0,0,.18); }
 .skeleton-line { height:10px; background:var(--line); border-radius:4px; margin:10px 0; }
 
 @media (max-width:860px) {
