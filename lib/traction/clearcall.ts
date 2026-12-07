@@ -83,7 +83,8 @@ export function computeClearcallStats(
       depthUsdc: Math.round(depth * 100) / 100,
     });
   }
-  rows.sort((x, y) => y.endTs - x.endTs);
+  // Soonest-expiring first, matching the market list default order.
+  rows.sort((x, y) => x.endTs - y.endTs);
   return {
     builder,
     total: rows.length,

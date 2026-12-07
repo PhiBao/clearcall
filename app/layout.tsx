@@ -19,7 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <footer className="app-footer">
             <div className="footer-inner">
               <span>Clearcall · PREDICT pm-AMM · Solana devnet · test funds only</span>
-              <span>Not audited · no oracle · manual + optional verifiable resolution · not investment advice</span>
+              <span>Not audited · no oracle · manual + optional verifiable resolution · not investment advice</span><span><a href="/llms.txt">Agent guide (llms.txt)</a> · <a href="/api/mcp">MCP</a></span>
             </div>
           </footer>
         </Providers>

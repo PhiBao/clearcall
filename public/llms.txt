@@ -1,0 +1,116 @@
+# Clearcall — agent guide
+
+> Anyone can ask a verifiable future question; a pm-AMM prices it, anyone can fund it, anyone can check who was right.
+
+Clearcall is a consumer prediction-market app on Solana built on the open-source PREDICT pm-AMM (Paradigm, Moallemi & Robinson 2024). This file is the canonical guide for coding agents and MCP clients integrating with Clearcall.
+
+## Live endpoints
+
+- App (primary, Fly): https://clearcall-app.fly.dev
+- App (mirror, Vercel): https://clearcall-app.vercel.app
+- Agent guide (this file): /llms.txt
+- MCP endpoint: POST /api/mcp (JSON-RPC: initialize, ping, tools/list, tools/call)
+- Agent REST: POST /api/agent/resolve {market, action: propose|mint|resolve|scan}
+- Traction: GET /api/traction?cluster=devnet|mainnet-beta
+- CoinGecko read proxy (server key): GET /api/proxy/coingecko?ids=solana&vs_currencies=usd
+- AI draft (optional): POST /api/ai/draft {text, kind}
+
+## Program constants
+
+- pm-AMM program (same ID devnet + mainnet): GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y
+- Devnet mock USDC mint (6dp): 3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ
+- Mainnet USDC mint (6dp): EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v
+- Devnet faucet: POST https://pm-amm-devnet.vercel.app/api/faucet {"wallet":"<pubkey>"} -> 1000 mUSDC (+SOL drips), 1 claim/wallet/hour
+- Clearcall builder authority (seeded markets): AMM372nYWnkZ32qtiVrFfakFX2ZJm6g3EtCUkEGr8sBJ
+
+Clusters: devnet (default, test money, no cash value) and mainnet-beta (real USDC, read proof in UI/API). Always pass the cluster's USDC mint as collateral; never paste mainnet secret keys anywhere. Devnet judge path needs no real funds: burner wallet (browser-generated, test-only) or any devnet wallet.
+
+## Market semantics (do not re-implement)
+
+- Binary YES/NO outcome tokens; 1 winning token = 1 USDC at settlement; YES+NO redeem 1:1 for USDC; no settlement fee.
+- winningSide encoding: 0 unresolved, 1 YES, 2 NO. Market is resolved only after authority calls resolveMarket post-expiry.
+- Swap fee: 2% on the USDC leg (YES<->NO swaps free), split 50% protocol DAO / 50% market creator. Creator share accrues automatically to the creator's USDC account on each trade.
+- pm-AMM math: uniform LVR, time-decayed liquidity L_eff = L0*sqrt(T-t). Stored reserves date from lastAccrualTs; always rescale before quoting (see SDK helpers below) or quotes over-promise and swaps fail with SlippageExceeded (6007).
+- Honest limits (surface these to users): pm-AMM is unaudited proof-of-concept; resolution is administrative (market authority); pm-AMM itself has NO oracle and NO dispute process; probabilities sum to 1 only at seeding/resolution; single-key upgrade. Clearcall adds transparent evidence records and an optional price read — it does NOT make settlement trustless.
+
+## SDK quickstart (TypeScript)
+
+Install (pin majors; one copy of web3.js):
+
+    pnpm add @pm-amm/sdk@^0.2.0 @solana/web3.js@^1.98.0 @anchor-lang/core@^1.0.0 @solana/spl-token@^0.4.0
+
+Signing client (Node CJS or bundler; @anchor-lang/core is CJS, raw Node ESM breaks on BN):
+
+    const { Connection } = require("@solana/web3.js");
+    const { AnchorProvider, Wallet } = require("@anchor-lang/core");
+    const { PmAmmClient } = require("@pm-amm/sdk");
+    const conn = new Connection(RPC, "confirmed");
+    const client = PmAmmClient.fromProvider(
+      new AnchorProvider(conn, new Wallet(keypair), { commitment: "confirmed" }),
+      PROGRAM_ID, USDC_MINT);
+
+Common calls:
+
+    await client.send.createMarket({ name, durationSecs: 86400, initialPriceBps: 5000, depositUsdc: 50 });
+    await client.send.swap(market, "usdcToYes", 5_000_000, minOutputMicro); // RAW 6dp for swap!
+    await client.send.claimWinnings(market);
+    await client.send.redeemPair(market, amountMicro); // RAW 6dp
+    await client.send.claimLpResiduals(market);
+    await client.send.resolveMarket(market, "yes"); // authority only, after endTs
+
+Units trap: most send.* helpers take HUMAN units (50 = 50 USDC) EXCEPT send.swap and send.redeemPair which take RAW 6dp micro-units. ix.* builders are always raw. send.* auto-creates ATAs + CU budget; raw ix.swap needs BOTH YES and NO ATAs pre-created or it fails AccountNotInitialized (3012).
+
+Exact quotes: copy https://predict-pm-amm.dev/helpers/pm-amm-helpers.ts into your project (Clearcall keeps it at lib/pmamm/pm-amm-helpers.ts). Use quoteSwap(market, direction, amountInRaw) -> {out, fee} (2% included, matches simulateTransaction) and minOutput(quote, slippageBps). Do NOT hand-roll the curve; @pm-amm/sdk/math estimateSwapOutput is fee-unaware and buys-only.
+
+Market constraints: duration >= 300s (use 330s+ in scripts to avoid boundary races; error 6012 InvalidDuration), vault commit window >= 60s, names 1..64 bytes, initialPriceBps 100..9900. Full API: https://predict-pm-amm.dev/llms.txt and https://github.com/sparkfun-labs/pm-amm
+
+## HTTP API
+
+### GET /api/traction?cluster=devnet|mainnet-beta
+Returns {clearcall:{...builder-scoped markets, depth, recentTxs}, global:{...whole-program counts labeled noisy}, note}. Clearcall scope = markets whose authority is the builder wallet above. Depth = rescaled pm-AMM x+y for active markets. Never fabricate users/volume/fees; devnet mUSDC has no cash value.
+
+### POST /api/agent/resolve
+Body: {market: "<PDA>", action: "propose"|"mint"|"resolve"} or {action:"scan"}.
+- propose: read-only. Parses templated questions matching `ASSET above $STRIKE` (SOL/BTC/ETH), fetches CoinGecko price server-side, returns evidence bundle {parsed, price, proposedSide, rationale, blockers, canSubmit} + evidenceHash (SHA-256 of bundle).
+- mint: submits evidence hash as on-chain memo tx (signed by server agent wallet). Requires AGENT_ALLOW_SUBMIT=true server-side.
+- resolve: mints evidence then calls resolveMarket(proposedSide). Enforced server-side: expired only, templated price question only, agent wallet must equal market authority, AGENT_ALLOW_SUBMIT=true. Subjective/non-templated markets are never auto-resolved.
+- scan: proposals for all Clearcall builder markets.
+Payout model (state honestly): pm-AMM pays no separate resolver reward. For seeded markets the agent/builder is creator and earns the creator half (50%) of the 2% swap fee on trades automatically. There is no escrowed resolver bounty in pm-AMM today; do not promise one.
+
+### GET /api/proxy/coingecko?ids=solana&vs_currencies=usd
+Server-proxied read-only price (key stays server-side). Advisory only; never the sole basis for fund movement without checking the source.
+
+### POST /api/ai/draft {text, kind}
+Optional question drafting. Never resolves anything. App works without it.
+
+## MCP endpoint
+
+POST /api/mcp with JSON-RPC 2.0. Methods: initialize, ping, tools/list, tools/call.
+Tools:
+- list_markets {limit?, cluster?} — active markets, soonest expiring first (ascending remaining time).
+- get_market {market, cluster?} — one market summary.
+- propose_resolution {market} — evidence bundle + hash (read-only).
+- mint_evidence {market} — on-chain memo of evidence hash (gated server-side).
+- submit_resolution {market} — mint + resolveMarket (gated; authority + expiry enforced).
+- agent_scan {} — proposals for all Clearcall builder markets.
+
+Example:
+
+    curl -X POST https://clearcall-app.fly.dev/api/mcp -H 'content-type: application/json' \
+      -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+    curl -X POST https://clearcall-app.fly.dev/api/mcp -H 'content-type: application/json' \
+      -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"propose_resolution","arguments":{"market":"<PDA>"}}}'
+
+Prefer the REST agent endpoint if your client lacks MCP; both share the same bounded logic in lib/agent/resolve.ts.
+
+## Listing order
+
+All market lists default to ascending remaining time (soonest expiring first; liquidity is only a tiebreak). Resolved/expired markets are excluded from the active list and shown on Proof/Track record.
+
+## Safety rules for agents (non-negotiable)
+
+1. Never print, log, commit, or send private keys/seeds. Server secrets stay server-side (env names only in docs: RESOLVER_PRIVATE_KEY, COINGECKO_API_KEY, NEAR_AI_API_KEY, AGENT_ALLOW_SUBMIT).
+2. Devnet by default. Mainnet writes require explicit human confirmation and funded USDC; never assume a devnet balance exists on mainnet.
+3. Never claim trustless oracle, audited, or guaranteed payout. Resolution is administrative in pm-AMM; agent evidence is transparency, not a trustless oracle.
+4. Quote exactly (kit quoteSwap + accrual rescale + minOutput) and simulate before sending when possible; expect 6007 on stale quotes. Batch reads; public RPC rate-limits hard (poll >= 15s, pause hidden tabs).
+5. Verify every tx on an explorer before reporting success. A returned signature is not proof until confirmed.

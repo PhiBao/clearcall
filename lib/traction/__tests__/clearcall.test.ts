@@ -27,6 +27,12 @@ function acct(authority: string, overrides: Record<string, unknown> = {}) {
 }
 
 describe("Clearcall-scoped traction", () => {
+  it("orders markets soonest-expiring first", () => {
+    const later = acct(CLEAR_BUILDER_PUBKEY, { endTs: new BN(2_000_100_000), marketId: new BN(9) });
+    const sooner = acct(CLEAR_BUILDER_PUBKEY, { endTs: new BN(2_000_050_000), marketId: new BN(8) });
+    const stats = computeClearcallStats([{ pda: "LATE", account: later }, { pda: "SOON", account: sooner }] as any, 1_700_000_500);
+    expect(stats.markets.map((m) => m.pda)).toEqual(["SOON", "LATE"]);
+  });
   it("only counts builder-authority markets", () => {
     const other = "11111111111111111111111111111112";
     const entries = [
