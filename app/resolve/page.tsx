@@ -6,6 +6,7 @@ import { PublicKey } from "@solana/web3.js";
 import { useSigner } from "@/lib/solana/useSigner";
 import { makeClient, explorerUrl } from "@/lib/pmamm";
 import { PM_AMM_RESOLUTION_HONESTY } from "@/lib/resolution";
+import { AgentEvidence } from "@/components/AgentEvidence";
 import { listResolutionRecords, saveResolutionRecord, type SavedResolution } from "@/lib/resolution/store";
 import { useEffect } from "react";
 
@@ -134,6 +135,7 @@ function Inner() {
           </div>
         </div>
       </div>
+      <AgentEvidence defaultMarket={sp.get("market") ?? ""} />
     </section>
   );
 }

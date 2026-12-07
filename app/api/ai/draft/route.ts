@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { serverEnv } from "@/lib/env";
 export const runtime = "nodejs";
 // OPTIONAL NEAR-AI drafting. NOT core. Never silently resolves. Key server-only. Works without it.
 export async function POST(req: Request) {
-  const key = process.env.NEAR_AI_API_KEY;
+  const key = serverEnv("NEAR_AI_API_KEY");
   if (!key) return NextResponse.json({ ok: false, error: "NEAR_AI_API_KEY not configured; app works without AI" }, { status: 503 });
   try {
     const { text, kind = "market-question" } = await req.json().catch(() => ({}));

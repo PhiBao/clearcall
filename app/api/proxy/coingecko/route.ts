@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { serverEnv } from "@/lib/env";
 export const runtime = "nodejs";
 // read-only, server-proxied, key never reaches client. Not core trust.
 export async function GET(req: Request) {
-  const key = process.env.COINGECKO_API_KEY;
+  const key = serverEnv("COINGECKO_API_KEY");
   if (!key) return NextResponse.json({ ok: false, error: "COINGECKO_API_KEY not configured" }, { status: 503 });
   const { searchParams } = new URL(req.url);
   const ids = searchParams.get("ids") ?? "solana";

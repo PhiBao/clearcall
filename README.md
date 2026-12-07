@@ -45,9 +45,19 @@ Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Sola
 
 Seeded 2026-12-06 via `scripts/seed-clearcall.cjs` (builder wallet, devnet mUSDC — no cash value):
 
-- 5 markets: `SOL above $65 by Dec 7`, `SOL above $70 by Dec 9`, `BTC above $100k by Dec 31`, `first seeded market resolves by Dec 8`, plus a full lifecycle market `SOL above $50 at resolution?` created, traded, resolved YES (CoinGecko $58.69) and claimed on devnet (see `/proof` + explorer links).
-- Builder swaps: 4 (YES/NO buys incl. lifecycle). Tester swaps: 2 fresh devnet wallets funded with builder-sent SOL + faucet mUSDC. Total seeded swaps: **6**, plus creates/resolves/claims recorded as signatures on `/proof`.
+- 6 seeded markets: `SOL above $65 by Dec 7`, `SOL above $70 by Dec 9`, `BTC above $100k by Dec 31`, `first seeded market resolves by Dec 8`, lifecycle `SOL above $50 at resolution?` (resolved YES, claimed), and agent market `SOL above $50 at resolution?` resolved by the agent (memo + resolve txs on `/proof`).
+- Swaps: builder 5, tester wallets 2 (fresh devnet wallets funded with builder-sent SOL + faucet mUSDC). Total seeded swaps: **7**, plus creates/resolves/claims recorded as signatures on `/proof`.
 - Counts on `/proof` + `/api/traction` are scoped to builder-authority markets and labeled; global devnet counts are shown separately as noise/context. No organic mainnet users are claimed.
+
+### Agent-native resolution (Resolution & evidence)
+
+For Clearcall-seeded markets the server agent (`/api/agent/resolve`, UI on Resolution page) can, with no wallet popup:
+
+1. **Propose** — read the market on-chain, parse templated price questions (`SOL above $STRIKE`), fetch CoinGecko price, build an evidence bundle + SHA-256 hash.
+2. **Mint evidence** — submit the hash as an on-chain memo transaction (durable, explorer-checkable).
+3. **Submit** — only when expired, templated, and the agent wallet is the market authority: call `resolveMarket` with the price-derived side.
+
+Safety bounds are enforced server-side (templated questions only, expired only, authority must match, `AGENT_ALLOW_SUBMIT=true` gate). Demoed end-to-end on devnet: agent market `6ntyaVSs…` resolved YES with memo `4HNwK6Fz…` + resolve `yTssrvkV…` (SOL $61.23 vs $50 strike). Payout is honest: pm-AMM has no separate resolver reward; on seeded markets the agent/builder is creator and accrues the creator half of the 2% swap fee automatically. Runtime secrets are read via `lib/env.ts` (dynamic lookup) because static `process.env` reads are inlined at build time by Next/Webpack.
 
 ## Hackathon relevance
 - **Event**: Solana Foundation "Perps and Prediction Markets" (hackathons.solana.com/hackathons/perps-and-prediction-markets). **Selected track: main track (prediction + consumer; what's-new).** 

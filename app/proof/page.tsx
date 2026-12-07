@@ -22,12 +22,13 @@ interface Traction {
 export default function Proof() {
   const [data, setData] = useState<Traction | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [cluster, setCluster] = useState<"devnet" | "mainnet-beta">("devnet");
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/traction", { cache: "no-store" });
+        const res = await fetch(`/api/traction?cluster=${cluster}`, { cache: "no-store" });
         const json = (await res.json()) as Traction;
         if (!cancelled) {
           if (!res.ok || !json.ok) setErr(json.error ?? `HTTP ${res.status}`);
@@ -36,7 +37,7 @@ export default function Proof() {
       } catch (e: any) { if (!cancelled) setErr(e?.message ?? String(e)); }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [cluster]);
 
   const c = data?.clearcall;
 
@@ -50,6 +51,11 @@ export default function Proof() {
         </div>
       </div>
 
+      <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }} role="tablist" aria-label="Cluster proof">
+        <button className={`btn btn-sm ${cluster === "devnet" ? "btn-primary" : "btn-outline"}`} onClick={() => { setCluster("devnet"); setData(null); }}>Devnet · seeded activity</button>
+        <button className={`btn btn-sm ${cluster === "mainnet-beta" ? "btn-primary" : "btn-outline"}`} onClick={() => { setCluster("mainnet-beta"); setData(null); }}>Mainnet · read proof (real USDC)</button>
+      </div>
+
       <div className="card">
         <h3 className="font-semibold">pm-AMM program (not a mock)</h3>
         <div className="num" style={{ fontSize: 12, marginTop: 4 }}>{PROGRAM_ID.toBase58()}</div>
@@ -58,7 +64,7 @@ export default function Proof() {
       </div>
 
       <div className="card" style={{ marginTop: 16 }}>
-        <div className="eyebrow">Clearcall traction · builder markets</div>
+        <div className="eyebrow">{cluster === "mainnet-beta" ? "Mainnet read proof · same program, real USDC" : "Clearcall traction · builder markets (devnet)"}</div>
         {err && <div className="notice error">Traction read failed: {err.slice(0, 160)}. Nothing is shown as a substitute.</div>}
         {!data && !err && <div className="skeleton-line" style={{ width: "60%" }} />}
         {c && (
@@ -71,7 +77,7 @@ export default function Proof() {
             </div>
             <p className="text-xs muted">
               Builder <span className="num">{shortAddr(c.builder, 6)}</span> · active depth <span className="num">{c.depthUsdc.toFixed(2)} mUSDC</span> (rescaled pm-AMM x+y) · with liquidity <span className="num">{c.withLiquidity}</span>.
-              {" "}Global devnet (noise, shown only for context): <span className="num">{data?.global?.total ?? "—"}</span> markets, <span className="num">{data?.global?.active ?? "—"}</span> active, <span className="num">{data?.global?.resolved ?? "—"}</span> resolved.
+              {" "}Global {cluster === "mainnet-beta" ? "mainnet" : "devnet"} (shown only for context): <span className="num">{data?.global?.total ?? "—"}</span> markets, <span className="num">{data?.global?.active ?? "—"}</span> active, <span className="num">{data?.global?.resolved ?? "—"}</span> resolved.
             </p>
             <div style={{ marginTop: 12, display: "grid", gap: 8 }}>
               {c.markets.map((m) => (
