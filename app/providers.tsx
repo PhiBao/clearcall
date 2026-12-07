@@ -1,22 +1,12 @@
 "use client";
-import { useMemo, type ReactNode } from "react";
-import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react";
-import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
-import { PhantomWalletAdapter } from "@solana/wallet-adapter-phantom";
-import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
-import { RPC_URL, CLUSTER } from "@/lib/solana";
-import "@solana/wallet-adapter-react-ui/styles.css";
+import type { ReactNode } from "react";
+import { CLUSTER } from "@/lib/solana";
 
+// No wallet-adapter providers: Clearcall connects wallets by directly probing
+// Phantom/Solflare providers at click time (lib/solana/directWallet.ts).
+// This avoids cached readyState detection and any EVM/WalletConnect code in
+// the bundle, which conflict when multiple wallet extensions are installed.
 export function Providers({ children }: { children: ReactNode }) {
-  const endpoint = RPC_URL;
-  const wallets = useMemo(() => [new PhantomWalletAdapter(), new SolflareWalletAdapter()], []);
-  return (
-    <ConnectionProvider endpoint={endpoint}>
-      <WalletProvider wallets={wallets} autoConnect={false}>
-        <WalletModalProvider>{children}</WalletModalProvider>
-      </WalletProvider>
-    </ConnectionProvider>
-  );
+  return <>{children}</>;
 }
-
 export const cluster = CLUSTER;

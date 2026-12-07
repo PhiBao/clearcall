@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+import { detectProviders, providerLabel, WALLET_INSTALL_URLS, type WalletKind } from "@/lib/solana/directWallet";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { useSigner } from "@/lib/solana/useSigner";
 import { shortAddr } from "@/lib/solana";
@@ -30,7 +30,30 @@ function Mark() {
 
 function SessionBar({ onAction, toast = true }: { onAction?: () => void; toast?: boolean }) {
   const s = useSigner();
-  const { setVisible } = useWalletModal();
+  const [walletMenuOpen, setWalletMenuOpen] = useState(false);
+  const [detected, setDetected] = useState<Record<WalletKind, boolean>>({ phantom: false, solflare: false });
+  useEffect(() => {
+    if (!walletMenuOpen) return;
+    const found = detectProviders();
+    setDetected({ phantom: Boolean(found.phantom), solflare: Boolean(found.solflare) });
+    const close = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest(".wallet-menu-wrap")) setWalletMenuOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setWalletMenuOpen(false); };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", esc);
+    return () => { window.removeEventListener("mousedown", close); window.removeEventListener("keydown", esc); };
+  }, [walletMenuOpen]);
+
+  async function doConnect(kind: WalletKind) {
+    setWalletMenuOpen(false);
+    try {
+      await s.connectKind(kind);
+      setFaucetMsg(`${providerLabel(kind)} connected.`);
+      onAction?.();
+    } catch (e: any) {
+      const m = e?.message ?? String(e);
+      setFaucetMsg(/reject|4001|cancel/i.test(m) ? `Connection cancelled in ${providerLabel(kind)}.` : m.slice(0, 160));
+    }
+  }
   const [sol, setSol] = useState<number | null>(null);
   const [usdc, setUsdc] = useState<string | null>(null);
   const [faucetMsg, setFaucetMsg] = useState<string | null>(null);
@@ -122,9 +145,29 @@ function SessionBar({ onAction, toast = true }: { onAction?: () => void; toast?:
         <span className="num">{s.pubkey ? shortAddr(s.pubkey.toBase58(), 4) : "preparing…"}</span>
         <span className="num muted">{sol === null ? "— SOL" : `${sol.toFixed(2)} SOL`}</span>
       </div>
-      <button className="btn btn-outline btn-sm session-connect" style={{ minWidth: 112, height: 32 }} onClick={() => { setVisible(true); onAction?.(); }}>
-        {s.wallet.connected && s.wallet.publicKey ? shortAddr(s.wallet.publicKey.toBase58(), 4) : "Connect wallet"}
-      </button>
+      <div className="wallet-menu-wrap" style={{ position: "relative" }}>
+        <button className="btn btn-outline btn-sm session-connect" style={{ minWidth: 112, height: 32 }} aria-haspopup="menu" aria-expanded={walletMenuOpen} onClick={() => setWalletMenuOpen((v) => !v)}>
+          {s.wallet.connected && s.wallet.publicKey ? shortAddr(s.wallet.publicKey.toBase58(), 4) : "Connect wallet"}
+        </button>
+        {walletMenuOpen && (
+          <div className="wallet-menu" role="menu" aria-label="Connect wallet">
+            {(["phantom", "solflare"] as WalletKind[]).map((kind) => (
+              <div key={kind} className="wallet-menu-row">
+                {detected[kind] ? (
+                  <button className="btn btn-outline btn-sm wallet-menu-btn" onClick={() => doConnect(kind)}>Connect {providerLabel(kind)}</button>
+                ) : (
+                  <a className="btn btn-outline btn-sm wallet-menu-btn" href={WALLET_INSTALL_URLS[kind]} target="_blank" rel="noreferrer">Install {providerLabel(kind)} ↗</a>
+                )}
+                <span className="muted" style={{ fontSize: 11 }}>{detected[kind] ? "detected" : "not detected"}</span>
+              </div>
+            ))}
+            {s.wallet.connected && (
+              <button className="btn btn-outline btn-sm wallet-menu-btn" onClick={async () => { await s.disconnectWallet(); setWalletMenuOpen(false); onAction?.(); }}>Disconnect wallet</button>
+            )}
+            <p className="muted" style={{ fontSize: 11, margin: "6px 2px 0" }}>No wallet? The demo burner stays active — connect only if you want your own wallet.</p>
+          </div>
+        )}
+      </div>
       <button className={`btn btn-sm ${s.mode !== "wallet" ? "btn-teal" : "btn-outline"}`} title={s.isDevWallet ? "Imported dev wallet in this browser (default signer)" : "Persistent test burner in this browser"} onClick={() => { s.useLocal(); onAction?.(); }}>
         {s.isDevWallet ? "Dev wallet" : s.isDemoBurner ? "Demo burner" : "Burner"}
       </button>
