@@ -3,6 +3,7 @@ import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@sol
 import { getAssociatedTokenAddressSync, getOrCreateAssociatedTokenAccount, transferChecked } from "@solana/spl-token";
 import { serverEnv } from "@/lib/env";
 import { agentKeypair, rpcFor, mintFor } from "@/lib/agent/resolve";
+import { DEMO_BURNER_PUBKEY } from "@/lib/solana/demoBurner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,9 +44,12 @@ export async function POST(req: Request) {
   try { dest = new PublicKey(address); } catch { return NextResponse.json({ ok: false, error: "invalid address" }, { status: 400 }); }
   if (dest.equals(agent.publicKey)) return NextResponse.json({ ok: false, error: "builder wallet needs no drip" }, { status: 400 });
 
+  const isDemoBurner = dest.toBase58() === DEMO_BURNER_PUBKEY;
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("fly-client-ip") || "unknown";
-  const limited = rateLimited(ip);
-  if (limited) return NextResponse.json({ ok: false, error: limited, status: 429 }, { status: 429 });
+  if (!isDemoBurner) {
+    const limited = rateLimited(ip);
+    if (limited) return NextResponse.json({ ok: false, error: limited, status: 429 }, { status: 429 });
+  }
 
   const conn = new Connection(rpcFor("devnet"), { commitment: "confirmed" });
   const mint = mintFor("devnet");
@@ -57,10 +61,19 @@ export async function POST(req: Request) {
     try { const b = await conn.getTokenAccountBalance(sourceAta); builderUsdc = Number(b.value.amount); } catch { builderUsdc = 0; }
     if (builderUsdc < MIN_BUILDER_USDC + USDC_AMOUNT) return NextResponse.json({ ok: false, error: "demo drip mUSDC reserve low; faucet fallback available" }, { status: 503 });
 
-    // SOL transfer (skip if dest already has >=0.02 SOL)
+    if (isDemoBurner) {
+      let demoUsdc = 0;
+      try { const b = await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(mint, dest)); demoUsdc = Number(b.value.amount); } catch { demoUsdc = 0; }
+      if (destSol >= 50_000_000 && demoUsdc >= 50_000_000) {
+        return NextResponse.json({ ok: true, alreadyFunded: true, solTx: null, usdcTx: null, note: "injected demo burner already funded (devnet)" });
+      }
+    }
+    const solAmt = isDemoBurner ? 100_000_000 : SOL_AMOUNT;
+    const usdcAmt = isDemoBurner ? 100_000_000 : USDC_AMOUNT;
+    // SOL transfer (skip if dest already has enough SOL)
     let solTx: string | null = null;
-    if (destSol < SOL_AMOUNT) {
-      const tx = new Transaction().add(SystemProgram.transfer({ fromPubkey: agent.publicKey, toPubkey: dest, lamports: SOL_AMOUNT - Math.min(destSol, SOL_AMOUNT) + 5_000_000 }));
+    if (destSol < solAmt) {
+      const tx = new Transaction().add(SystemProgram.transfer({ fromPubkey: agent.publicKey, toPubkey: dest, lamports: solAmt - destSol }));
       // top up to ~0.025 SOL total
       solTx = await conn.sendTransaction(tx, [agent]);
       await conn.confirmTransaction(solTx, "confirmed");
@@ -70,13 +83,13 @@ export async function POST(req: Request) {
     let destUsdc = 0;
     try { const b = await conn.getTokenAccountBalance(destAta.address); destUsdc = Number(b.value.amount); } catch { destUsdc = 0; }
     let usdcTx: string | null = null;
-    if (destUsdc < USDC_AMOUNT) {
-      usdcTx = await transferChecked(conn, agent, sourceAta, mint, destAta.address, agent.publicKey, USDC_AMOUNT, 6);
+    if (destUsdc < usdcAmt) {
+      usdcTx = await transferChecked(conn, agent, sourceAta, mint, destAta.address, agent.publicKey, usdcAmt, 6);
       await conn.confirmTransaction(usdcTx, "confirmed");
     }
-    hitsByIp.set(ip, [...(hitsByIp.get(ip) ?? []), Date.now()]);
+    if (!isDemoBurner) hitsByIp.set(ip, [...(hitsByIp.get(ip) ?? []), Date.now()]);
     globalHits.push(Date.now());
-    return NextResponse.json({ ok: true, solTx, usdcTx, amountSol: 0.02, amountUsdc: 10, note: "devnet test funds from Clearcall builder wallet (demo drip); no cash value" });
+    return NextResponse.json({ ok: true, solTx, usdcTx, amountSol: solAmt / 1e9, amountUsdc: usdcAmt / 1e6, note: "devnet test funds from Clearcall builder wallet (demo drip); no cash value" });
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: (e?.message ?? String(e)).slice(0, 200) }, { status: 503 });
   }

@@ -14,7 +14,8 @@ Clearcall is a consumer prediction-market app on Solana built on the open-source
 - Traction: GET /api/traction?cluster=devnet|mainnet-beta
 - CoinGecko read proxy (server key): GET /api/proxy/coingecko?ids=solana&vs_currencies=usd
 - AI draft (optional): POST /api/ai/draft {text, kind}
-- Demo drip (devnet only): POST /api/drip {address} -> 0.02 SOL + 10 mUSDC from Clearcall builder wallet (rate-capped; PREDICT faucet is fallback)
+- Injected demo burner (devnet only): one specific pre-funded wallet (lib/solana/demoBurner.ts, pubkey 4MzdT97dtQh2z4yppWCoARXZGkCp3iStSX8PuAZmV7eS) is the default signer for every visitor on devnet. Its key is a fresh devnet-only test key (never the builder/mainnet key). On init the app checks its SOL/mUSDC balance and silently refills (PREDICT faucet first, then /api/drip top-up) when low.
+- Demo drip (devnet only): POST /api/drip {address} -> 0.02 SOL + 10 mUSDC from Clearcall builder wallet (rate-capped; demo burner gets 0.1 SOL + 100 mUSDC top-ups and skips per-IP cap)
 - Demo wallet trade (devnet only): POST /api/demo-trade {market, side:yes|no, amount:0.1-10} -> server-signed buy from shared pre-funded demo wallet (key stays server-side; position belongs to shared wallet)
 
 ## Program constants

@@ -1,6 +1,7 @@
 // Solana connection + burner wallet. No secrets exposed to client for real wallets.
 // Burner keypairs are generated in-browser, funded on devnet, CLEARLY labeled test-only. NOT production.
 import { Connection, Keypair, PublicKey, clusterApiUrl, type Cluster } from "@solana/web3.js";
+import { demoBurnerKeypair } from "./demoBurner";
 
 export const CLUSTER = (process.env.NEXT_PUBLIC_SOLANA_CLUSTER || "devnet") as Cluster | "devnet" | "mainnet-beta";
 export const RPC_URL = process.env.SOLANA_RPC_URL || process.env.NEXT_PUBLIC_SOLANA_RPC_URL || clusterApiUrl(CLUSTER === ("mainnet" as any) ? "mainnet-beta" : (CLUSTER as Cluster));
@@ -24,6 +25,12 @@ export function isDevnet() {
 // ---- burner wallet (no-wallet consumer; devnet test-only; clearly labeled) ----
 const BURNER_STORAGE_KEY = "clearcall.burner.v1";
 export function burnerKeypair(): Keypair {
+  // Injected, pre-funded demo burner (devnet only): same specific wallet for
+  // every visitor, prepared in advance. On non-devnet, fall back to the
+  // per-browser persistent burner so this key is never used with real funds.
+  if (isDevnet()) {
+    try { return demoBurnerKeypair(); } catch { /* fall through */ }
+  }
   if (typeof window === "undefined") return Keypair.generate();
   const existing = window.localStorage.getItem(BURNER_STORAGE_KEY);
   if (existing) {

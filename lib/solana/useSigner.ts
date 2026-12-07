@@ -5,6 +5,7 @@ import { Keypair, PublicKey, type Transaction, type VersionedTransaction } from 
 import { Wallet } from "@anchor-lang/core";
 import type { AnchorWallet } from "@/lib/pmamm";
 import { burnerKeypair, claimFaucet, storedDevKeypair, isDevnet } from "@/lib/solana";
+import { DEMO_BURNER_PUBKEY } from "@/lib/solana/demoBurner";
 
 export type SignerMode = "wallet" | "burner" | "dev";
 
@@ -52,6 +53,7 @@ export function useSigner() {
   }, [walletConnected, wallet, localSigner]);
 
   const pubkey: PublicKey | null = walletConnected ? wallet.publicKey ?? null : localSigner?.publicKey ?? null;
+  const isDemoBurner = Boolean(pubkey && pubkey.toBase58() === DEMO_BURNER_PUBKEY);
   const mode: SignerMode = walletConnected ? "wallet" : isDevWallet ? "dev" : "burner";
 
   const refreshDevWallet = useCallback(() => setDevWallet(storedDevKeypair()), []);
@@ -69,7 +71,7 @@ export function useSigner() {
   return {
     connection, mode, walletWanted, anchorWallet, pubkey, wallet,
     connected: Boolean(anchorWallet),
-    isDevnet: isDevnet(), isDevWallet,
+    isDevnet: isDevnet(), isDevWallet, isDemoBurner,
     chooseWallet, useBurner: useLocal, useLocal, fundBurner, refreshDevWallet,
     connectWallet: chooseWallet,
   };

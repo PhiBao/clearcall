@@ -56,33 +56,37 @@ function SessionBar({ onAction, toast = true }: { onAction?: () => void; toast?:
   const fund = useCallback(async (announce: boolean) => {
     if (!s.pubkey) return;
     const addr = s.pubkey.toBase58();
-    // Balance-aware: never spam either faucet (PREDICT faucet is capped; drip is capped too).
-    if (sol !== null && usdc !== null && sol >= 0.02 && Number(usdc) >= 10) {
+    const minSol = s.isDemoBurner ? 0.05 : 0.02;
+    const minUsdc = s.isDemoBurner ? 50 : 10;
+    // Balance-aware init check: prepared wallet needs no claim while funded.
+    if (sol !== null && usdc !== null && sol >= minSol && Number(usdc) >= minUsdc) {
       if (announce) setFaucetMsg(`Already funded: ${sol.toFixed(2)} SOL · ${usdc} ${s.isDevnet ? "mUSDC" : "USDC"}. No claim needed.`);
       return;
     }
     setFunding(true);
     try {
-      // 1) Clearcall demo drip (builder wallet): 0.02 SOL + 10 mUSDC, devnet only.
+      // 1) Silent faucet first (PREDICT devnet faucet, role=player drips SOL + mUSDC).
+      const r = await s.fundBurner();
+      if (r.ok) {
+        try { window.localStorage.setItem(FAUCET_AT_KEY, String(Date.now())); } catch { /* ignore */ }
+        if (announce) setFaucetMsg("Test funds claimed from faucet. Balances updating…");
+        setTimeout(loadBalances, 3000);
+        return;
+      }
+      // 2) Demo drip fallback (devnet builder wallet tops up this burner).
       try {
         const res = await fetch("/api/drip", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ address: addr }) });
         const j = await res.json().catch(() => null);
         if (res.ok && j?.ok) {
-          if (announce) setFaucetMsg("Demo funds sent (0.02 SOL + 10 mUSDC, devnet). Balances updating…");
+          if (announce) setFaucetMsg(j.alreadyFunded ? "Demo burner already funded. No top-up needed." : "Demo burner topped up (devnet SOL + mUSDC). Balances updating…");
           loadBalances();
           setTimeout(loadBalances, 3000);
           return;
         }
-      } catch { /* fall through to PREDICT faucet */ }
-      // 2) PREDICT faucet fallback (may be daily-capped).
-      const r = await s.fundBurner();
-      if (r.ok) {
-        try { window.localStorage.setItem(FAUCET_AT_KEY, String(Date.now())); } catch { /* ignore */ }
-        if (announce) setFaucetMsg("Test funds claimed from PREDICT faucet. Balances updating…");
-        setTimeout(loadBalances, 3000);
-      } else if (announce) {
+      } catch { /* fall through to message */ }
+      if (announce) {
         setFaucetMsg(r.status === 429
-          ? `Faucet is rate-limited right now${sol !== null && sol < 0.02 ? " and this wallet has no SOL for fees yet" : ""}. Your wallet is saved — retry in a few minutes, or connect your own devnet wallet.`
+          ? "Faucet is rate-limited right now and the demo drip is busy. Your wallet is saved — retry in a few minutes, or connect your own devnet wallet."
           : "Funding unavailable right now. Your wallet is saved; retry shortly or connect your own devnet wallet.");
       }
     } catch {
@@ -97,7 +101,9 @@ function SessionBar({ onAction, toast = true }: { onAction?: () => void; toast?:
     if (autoTried.current === key) return;
     if (sol === null) return;
     autoTried.current = key;
-    if (sol < 0.02 || Number(usdc ?? "0") < 10) fund(false);
+    const minSol = s.isDemoBurner ? 0.05 : 0.02;
+    const minUsdc = s.isDemoBurner ? 50 : 10;
+    if (sol < minSol || Number(usdc ?? "0") < minUsdc) fund(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.pubkey, sol]);
 
@@ -107,7 +113,7 @@ function SessionBar({ onAction, toast = true }: { onAction?: () => void; toast?:
     return () => window.clearTimeout(id);
   }, [faucetMsg]);
 
-  const modeLabel = s.mode === "wallet" ? "wallet" : s.isDevWallet ? "dev wallet (local)" : "burner · test-only";
+  const modeLabel = s.mode === "wallet" ? "wallet" : s.isDevWallet ? "dev wallet (local)" : s.isDemoBurner ? "injected demo burner · pre-funded (devnet)" : "burner · test-only";
 
   return (
     <div className="session-bar">
@@ -120,7 +126,7 @@ function SessionBar({ onAction, toast = true }: { onAction?: () => void; toast?:
         {s.wallet.connected && s.wallet.publicKey ? shortAddr(s.wallet.publicKey.toBase58(), 4) : "Connect wallet"}
       </button>
       <button className={`btn btn-sm ${s.mode !== "wallet" ? "btn-teal" : "btn-outline"}`} title={s.isDevWallet ? "Imported dev wallet in this browser (default signer)" : "Persistent test burner in this browser"} onClick={() => { s.useLocal(); onAction?.(); }}>
-        {s.isDevWallet ? "Dev wallet" : "Burner"}
+        {s.isDevWallet ? "Dev wallet" : s.isDemoBurner ? "Demo burner" : "Burner"}
       </button>
       {s.isDevnet && <button className="btn btn-outline btn-sm" disabled={funding} onClick={() => fund(true)}>{funding ? "Claiming…" : "+ Test USDC/SOL"}</button>}
       {!toast && faucetMsg && <span className="muted faucet-msg" style={{ fontSize: 11 }}>{faucetMsg}</span>}

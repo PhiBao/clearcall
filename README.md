@@ -8,7 +8,7 @@ Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Sola
 ## Try it in 60 seconds
 1. Open the live app (no login). Use the **test-only burner** or connect a Solana wallet. **Devnet only.**
 2. On devnet, click **Get devnet mUSDC + SOL (free faucet)** (PREDICT; 1000 mUSDC + SOL; no real funds) — or read-only **Discover → Proof** with no wallet.
-3. **Trade** a market (exact pm-AMM quote + fee + slippage + tx) — your burner auto-funds once, or tap **Buy with shared demo wallet** (pre-funded devnet wallet, server-signed, no setup; position belongs to the shared wallet) — **or Create** one / **Crowd-fund** a vault, then check **verifiable proof** on a block explorer. Under 90 seconds.
+3. By default you trade from the injected pre-funded demo burner (devnet test funds, check-and-refill on init). **Trade** a market (exact pm-AMM quote + fee + slippage + tx) — your burner auto-funds once, or tap **Buy with shared demo wallet** (pre-funded devnet wallet, server-signed, no setup; position belongs to the shared wallet) — **or Create** one / **Crowd-fund** a vault, then check **verifiable proof** on a block explorer. Under 90 seconds.
 
 ## Proof (most important links)
 - pm-AMM program (not a mock): `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y` (devnet + mainnet; open-source MIT; `@pm-amm/sdk`; 34 instructions; on-chain solvency; `winningSide`).
