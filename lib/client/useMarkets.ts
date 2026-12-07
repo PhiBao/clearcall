@@ -32,10 +32,13 @@ export function useMarkets() {
           try { const state = marketState(a as any, now); price = state.price; liquidityUsdc = (state.x + state.y) / 1e6; } catch { /* keep display neutral */ }
           out.push({ id: a.marketId?.toString?.() ?? a.marketId ?? "", pda: m.publicKey.toBase58(), name, price, secondsLeft: Math.max(0, endTs - now), resolved, winningSide: Number(a.winningSide?.toString?.() ?? 0), liquidityUsdc, endTs });
         }
-        // Default order: active soonest-first (ascending remaining), then resolved most-recent first.
+        // Default order: live soonest-first (ascending remaining), then expired-awaiting-resolution,
+        // then resolved most-recent first. Expired rows must not crowd out live markets.
+        const rank = (r: MarketRow) => (r.resolved ? 2 : r.endTs <= now ? 1 : 0);
         out.sort((x, y) => {
-          if (x.resolved !== y.resolved) return x.resolved ? 1 : -1;
-          if (!x.resolved) return x.secondsLeft - y.secondsLeft || y.liquidityUsdc - x.liquidityUsdc;
+          const rx = rank(x), ry = rank(y);
+          if (rx !== ry) return rx - ry;
+          if (rx === 0) return x.secondsLeft - y.secondsLeft || y.liquidityUsdc - x.liquidityUsdc;
           return y.endTs - x.endTs;
         });
         if (!cancelled) { setRows(out); setLoading(false); }
