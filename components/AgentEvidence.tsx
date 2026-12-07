@@ -20,6 +20,20 @@ export function AgentEvidence({ defaultMarket = "" }: { defaultMarket?: string }
   const [resolveTx, setResolveTx] = useState<string | null>(null);
   const [scan, setScan] = useState<Array<Record<string, unknown>> | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  async function copyGuide() {
+    setCopied(null);
+    const guideUrl = new URL("/llms.txt", window.location.origin).href;
+    try {
+      const text = await (await fetch("/llms.txt", { cache: "no-store" })).text();
+      await navigator.clipboard.writeText(text);
+      setCopied("Agent guide copied — paste it into your agent.");
+    } catch {
+      try { await navigator.clipboard.writeText(guideUrl); setCopied("Guide link copied."); }
+      catch { setCopied("Open /llms.txt manually to copy it."); }
+    }
+  }
 
   async function call(action: string, extra: Record<string, unknown> = {}) {
     setErr(null); setBusy(action);
@@ -48,7 +62,11 @@ export function AgentEvidence({ defaultMarket = "" }: { defaultMarket?: string }
           <div className="eyebrow">Agent-native resolution</div>
           <div className="h3" style={{ marginTop: 6 }}>Agent mints evidence, then submits</div>
         </div>
-        <button className="btn btn-outline btn-sm" disabled={busy !== null} onClick={() => call("scan")}>{busy === "scan" ? "Scanning…" : "Scan Clearcall markets"}</button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <a className="btn btn-outline btn-sm" href="/llms.txt" target="_blank" rel="noreferrer">Agent guide ↗</a>
+          <button className="btn btn-outline btn-sm" onClick={copyGuide}>Copy guide</button>
+          <button className="btn btn-outline btn-sm" disabled={busy !== null} onClick={() => call("scan")}>{busy === "scan" ? "Scanning…" : "Scan Clearcall markets"}</button>
+        </div>
       </div>
       <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
         The agent reads the market on-chain, parses templated price questions (e.g. “SOL above $65”), fetches a price source, builds an evidence bundle, hashes it and mints it as an on-chain memo. Only if the agent wallet is the market authority and the market has expired can it submit <code className="num">resolveMarket</code>. Payout: no separate resolution reward in pm-AMM; for seeded markets the creator (agent wallet) accrues 50% of the 2% swap fee automatically.
@@ -61,6 +79,7 @@ export function AgentEvidence({ defaultMarket = "" }: { defaultMarket?: string }
         <button className="btn btn-teal btn-sm" disabled={busy !== null || !bundle?.canSubmit} onClick={() => call("resolve")}>{busy === "resolve" ? "Submitting…" : "Submit resolution (agent)"}</button>
       </div>
 
+      {copied && <div className="notice success" role="status">{copied}</div>}
       {err && <div className="notice error" role="alert">{err}</div>}
 
       {bundle && (
