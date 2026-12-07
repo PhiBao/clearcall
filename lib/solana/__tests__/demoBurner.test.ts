@@ -1,10 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { DEMO_BURNER_PUBKEY, demoBurnerKeypair, DEMO_BURNER_SECRET_B58 } from "@/lib/solana/demoBurner";
+import bs58 from "bs58";
+import { Keypair } from "@solana/web3.js";
+import { DEMO_BURNER_PUBKEY, demoBurnerKeypair, decodeBase58Keypair } from "@/lib/solana/demoBurner";
 
-describe("injected demo burner (devnet only)", () => {
-  it("decodes to the funded pubkey", () => {
-    expect(DEMO_BURNER_PUBKEY).toBe("4MzdT97dtQh2z4yppWCoARXZGkCp3iStSX8PuAZmV7eS");
-    expect(demoBurnerKeypair().publicKey.toBase58()).toBe(DEMO_BURNER_PUBKEY);
-    expect(DEMO_BURNER_SECRET_B58.length).toBeGreaterThan(80);
+describe("env-injected demo burner (devnet only, no committed secret)", () => {
+  it("decodes a supplied 64-byte key", () => {
+    const kp = Keypair.generate();
+    expect(decodeBase58Keypair(bs58.encode(kp.secretKey)).publicKey.toBase58()).toBe(kp.publicKey.toBase58());
+  });
+  it("pubkey matches keypair when env key is configured at build/test time", () => {
+    const kp = demoBurnerKeypair();
+    if (DEMO_BURNER_PUBKEY === null) {
+      expect(kp).toBeNull();
+    } else {
+      expect(kp?.publicKey.toBase58()).toBe(DEMO_BURNER_PUBKEY);
+    }
   });
 });

@@ -3,7 +3,7 @@ import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@sol
 import { getAssociatedTokenAddressSync, getOrCreateAssociatedTokenAccount, transferChecked } from "@solana/spl-token";
 import { serverEnv } from "@/lib/env";
 import { agentKeypair, rpcFor, mintFor } from "@/lib/agent/resolve";
-import { DEMO_BURNER_PUBKEY } from "@/lib/solana/demoBurner";
+import { DEMO_BURNER_PUBKEY, decodeBase58Keypair } from "@/lib/solana/demoBurner";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,7 +44,8 @@ export async function POST(req: Request) {
   try { dest = new PublicKey(address); } catch { return NextResponse.json({ ok: false, error: "invalid address" }, { status: 400 }); }
   if (dest.equals(agent.publicKey)) return NextResponse.json({ ok: false, error: "builder wallet needs no drip" }, { status: 400 });
 
-  const isDemoBurner = dest.toBase58() === DEMO_BURNER_PUBKEY;
+  const demoPubFromServerEnv = (() => { try { const k = serverEnv("DEMO_BURNER_PRIVATE_KEY"); return k ? decodeBase58Keypair(k).publicKey.toBase58() : DEMO_BURNER_PUBKEY; } catch { return DEMO_BURNER_PUBKEY; } })();
+  const isDemoBurner = dest.toBase58() === demoPubFromServerEnv;
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("fly-client-ip") || "unknown";
   if (!isDemoBurner) {
     const limited = rateLimited(ip);

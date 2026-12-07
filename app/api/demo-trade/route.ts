@@ -6,6 +6,7 @@ import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { serverEnv } from "@/lib/env";
 import { agentKeypair, rpcFor, mintFor } from "@/lib/agent/resolve";
 import { PROGRAM_ID } from "@/lib/pmamm";
+import { decodeBase58Keypair } from "@/lib/solana/demoBurner";
 import { marketState, quoteSwap, minOutput } from "@/lib/pmamm/pm-amm-helpers";
 
 export const runtime = "nodejs";
@@ -27,7 +28,8 @@ export async function POST(req: Request) {
   if ((serverEnv("SOLANA_CLUSTER") || "devnet") !== "devnet") {
     return NextResponse.json({ ok: false, error: "demo wallet is devnet-only" }, { status: 403 });
   }
-  const agent = agentKeypair();
+  const demoKey = (() => { try { const k = serverEnv("DEMO_BURNER_PRIVATE_KEY"); return k ? decodeBase58Keypair(k) : null; } catch { return null; } })();
+  const agent = demoKey ?? agentKeypair();
   if (!agent) return NextResponse.json({ ok: false, error: "demo wallet not configured on server" }, { status: 503 });
   const body = await req.json().catch(() => ({}));
   const sideRaw = String(body?.side ?? "").toLowerCase();
@@ -70,7 +72,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true, sig, market: market.toBase58(), side, amount, direction,
       wallet: agent.publicKey.toBase58(),
-      note: "Shared demo wallet (devnet test funds, server-signed). Position belongs to this shared wallet; use burner/connect for your own position.",
+      note: "Shared demo wallet (devnet test funds, server-signed with env demo key). Position belongs to this shared wallet; use your own wallet for a private position.",
     });
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: (e?.message ?? String(e)).slice(0, 200) }, { status: 503 });

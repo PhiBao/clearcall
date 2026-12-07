@@ -1,7 +1,7 @@
 // Solana connection + burner wallet. No secrets exposed to client for real wallets.
 // Burner keypairs are generated in-browser, funded on devnet, CLEARLY labeled test-only. NOT production.
 import { Connection, Keypair, PublicKey, clusterApiUrl, type Cluster } from "@solana/web3.js";
-import { demoBurnerKeypair } from "./demoBurner";
+import { demoBurnerKeypair, decodeBase58Keypair } from "./demoBurner";
 
 export const CLUSTER = (process.env.NEXT_PUBLIC_SOLANA_CLUSTER || "devnet") as Cluster | "devnet" | "mainnet-beta";
 export const RPC_URL = process.env.SOLANA_RPC_URL || process.env.NEXT_PUBLIC_SOLANA_RPC_URL || clusterApiUrl(CLUSTER === ("mainnet" as any) ? "mainnet-beta" : (CLUSTER as Cluster));
@@ -29,7 +29,8 @@ export function burnerKeypair(): Keypair {
   // every visitor, prepared in advance. On non-devnet, fall back to the
   // per-browser persistent burner so this key is never used with real funds.
   if (isDevnet()) {
-    try { return demoBurnerKeypair(); } catch { /* fall through */ }
+    const demo = demoBurnerKeypair();
+    if (demo) return demo;
   }
   if (typeof window === "undefined") return Keypair.generate();
   const existing = window.localStorage.getItem(BURNER_STORAGE_KEY);
@@ -58,24 +59,7 @@ export async function claimFaucet(walletPubkey: string) {
 // code. The owner imports it once in their own browser; it persists in
 // localStorage and becomes the default signer for that browser only.
 const DEV_WALLET_STORAGE_KEY = "clearcall.devwallet.v1";
-const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-export function decodeBase58Keypair(input: string): Keypair {
-  const cleaned = input.trim().replace(/^"|"$/g, "").replace(/^'|'$/g, "");
-  const bytes: number[] = [0];
-  for (const ch of cleaned) {
-    const v = B58.indexOf(ch);
-    if (v < 0) throw new Error("not valid base58");
-    let carry = v;
-    for (let i = 0; i < bytes.length; i++) { carry += bytes[i] * 58; bytes[i] = carry & 0xff; carry >>= 8; }
-    while (carry) { bytes.push(carry & 0xff); carry >>= 8; }
-  }
-  let leading = 0;
-  for (const ch of cleaned) { if (ch === "1") leading++; else break; }
-  const out = new Uint8Array(leading + bytes.length);
-  for (let i = 0; i < bytes.length; i++) out[leading + i] = bytes[bytes.length - 1 - i];
-  if (out.length !== 64) throw new Error(`expected 64-byte secret key, got ${out.length} bytes`);
-  return Keypair.fromSecretKey(out);
-}
+export { decodeBase58Keypair } from "./demoBurner";
 export function storedDevKeypair(): Keypair | null {
   if (typeof window === "undefined") return null;
   try {
