@@ -25,8 +25,11 @@ Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Sola
 - **Key insight**: pm-AMM commoditized the AMM; scarce = trustworthy consumer experience + verifiable resolution + liquidity bootstrapping + retention. PREDICT says so.
 
 ## User experience
-- **Primary workflow**: Discover/verify → Trade → (Create + crowd-fund) → Resolve → Claim + accuracy. 
-- **Activation**: no-wallet burner / connect; <90s first trade + on-chain tx. 
+- **Primary workflow**: Discover/verify → Trade → (Create + crowd-fund) → Resolve → Claim + accuracy.
+
+![Market lifecycle on pm-AMM: create, fund, trade, resolve, then claim](docs/diagrams/transaction-flow.svg)
+
+- **Activation**: no-wallet burner / connect; <90s first trade + on-chain tx.
 - **Interactions**: exact pm-AMM quote + fee + price impact + slippage + min-out; claim; crowd-commit; verifiable resolution + evidence + dispute; proof; retention. 
 - **Differentiation**: not a thin pm-AMM demo; verifiable + crowd + retained + consumer + honest; not cloning World/Jupiter/Polymarket/PREDICT.
 
@@ -39,6 +42,9 @@ Repo: **https://github.com/PhiBao/clearcall** (public) · PREDICT pm-AMM · Sola
 - **Uniform LVR**: pm-AMM liquidity is time-decayed (`L_eff = L0·sqrt(T-t)`) so expected LP loss to arbitrage is a constant fraction regardless of price — matched to outcome tokens whose volatility rises near 50% and expiry, where CP/LMSR LPs bleed unevenly and can be wiped at expiry.
 - **Continuous LP yield + solvency**: dynamic withdrawal releases value to LPs over time; every swap enforces on-chain vault solvency; settlement is exactly 1 winning token = 1 USDC.
 - **Crowd bootstrapping**: commitment + bet vaults let a community fund liquidity before launch (committers become LPs, refunds if unmet) — an orderbook or parimutuel flow cannot launch tight, funded markets permissionlessly in one primitive.
+
+![Crowd bootstrapping through a pm-AMM commitment vault: commit YES/NO, launch permissionlessly if the minimum total is met, otherwise refund, and committers become LPs](docs/diagrams/crowd-liquidity.svg)
+
 - **What Clearcall adds**: consumer UX, exact-quote ticket, transparent evidence records, optional advisory price reads, and scoped traction reporting on top of that engine. Not a re-implementation.
 
 ### Seeded devnet traction (real txs, test money)
@@ -56,6 +62,8 @@ For Clearcall-seeded markets the server agent (`/api/agent/resolve`, UI on Resol
 1. **Propose** — read the market on-chain, parse templated price questions (`SOL above $STRIKE`), fetch CoinGecko price, build an evidence bundle + SHA-256 hash.
 2. **Mint evidence** — submit the hash as an on-chain memo transaction (durable, explorer-checkable).
 3. **Submit** — only when expired, templated, and the agent wallet is the market authority: call `resolveMarket` with the price-derived side.
+
+![Resolution trust model: pm-AMM has no oracle and resolves manually, the Clearcall layer adds evidence, a named resolver and a dispute window, an optional adapter reads a price for price markets, and on-chain winningSide is the truth](docs/diagrams/trust-resolution.svg)
 
 Safety bounds are enforced server-side (templated questions only, expired only, authority must match, `AGENT_ALLOW_SUBMIT=true` gate). Demoed end-to-end on devnet: agent market `6ntyaVSs…` resolved YES with memo `4HNwK6Fz…` + resolve `yTssrvkV…` (SOL $61.23 vs $50 strike). Payout is honest: pm-AMM has no separate resolver reward; on seeded markets the agent/builder is creator and accrues the creator half of the 2% swap fee automatically. Runtime secrets are read via `lib/env.ts` (dynamic lookup) because static `process.env` reads are inlined at build time by Next/Webpack.
 
@@ -77,7 +85,9 @@ Safety bounds are enforced server-side (templated questions only, expired only, 
 ## Architecture
 - **Backend decision**: **no custom backend core; no Rust; no own on-chain program; no own token; no DB-core.** Frontend + existing **pm-AMM** + Solana RPC + wallet + read-only data + **minimal serverless edge** (`app/api/*`: secret-protected proxies + optional keeper + traction + optional AI); **chain = truth.** TS. 
 - **Frontend**: pnpm + TS + React19 + Next15; **`@pm-amm/sdk@0.2`, `@solana/web3.js@1.98`, `@anchor-lang/core`, `@solana/spl-token`, wallet-adapter, burner`.** 
-- **On-chain**: PREDICT pm-AMM. **Resolution**: `lib/resolution` (+ local evidence records). **Diagrams**: `docs/diagrams`. 
+- **On-chain**: PREDICT pm-AMM. **Resolution**: `lib/resolution` (+ local evidence records).
+
+![Clearcall architecture: the user signs in the Next.js app, Solana RPC feeds the PREDICT pm-AMM program, and the serverless edge holds server-only keys](docs/diagrams/architecture.svg)
 
 ## Running
 - Node22 + pnpm. `pnpm install` → `cp .env.example .env` (fill server-only; **never commit**) → `pnpm dev`. 
